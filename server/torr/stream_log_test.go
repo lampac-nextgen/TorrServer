@@ -82,3 +82,44 @@ func TestStreamLogsNothingAtInfo(t *testing.T) {
 		t.Fatalf("stream logged at info:\n%s", buf.String())
 	}
 }
+
+// Every request gets its own sid, so a Disconnect record pairs with one Connect record
+// even though the active-stream count goes back down between them.
+func TestStreamSIDIsUniqueAndCtxErrOnlyWhenSet(t *testing.T) {
+	tor, _ := connectShow(t)
+	id := tor.Status().FileStats[0].Id
+	buf := captureLog(t, -1)
+
+	for i := 0; i < 3; i++ {
+		req := httptest.NewRequest(http.MethodGet, "/stream", nil)
+		req.Header.Set("Range", "bytes=0-9")
+		if err := tor.Stream(id, req, httptest.NewRecorder()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := buf.String()
+	seen := map[string]bool{}
+	for _, line := range strings.Split(out, "\n") {
+		if !strings.Contains(line, "Connect client") {
+			continue
+		}
+		i := strings.Index(line, "sid=")
+		if i < 0 {
+			t.Fatalf("no sid in %q", line)
+		}
+		sid := strings.Fields(line[i:])[0]
+		if seen[sid] {
+			t.Fatalf("%s repeated:\n%s", sid, out)
+		}
+		seen[sid] = true
+	}
+	if len(seen) != 3 {
+		t.Fatalf("%d distinct sids, want 3:\n%s", len(seen), out)
+	}
+	if strings.Contains(out, "ctx_err") {
+		t.Errorf("a clean finish logged ctx_err:\n%s", out)
+	}
+	if strings.Contains(out, "path=") {
+		t.Errorf("the full path is back in the record:\n%s", out)
+	}
+}

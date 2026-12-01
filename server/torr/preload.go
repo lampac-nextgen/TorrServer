@@ -122,7 +122,7 @@ func (t *Torrent) Preload(index int, size int64) {
 					lvl = log.LevelInfo
 				}
 				if log.Enabled(lvl) {
-					attrs := preloadAttrs(hash, preloaded, target, speed, torrent.Stats())
+					attrs := preloadAttrs(hash, preloaded, target, speed, torrent.Stats(), t.cacheReaders())
 					if lvl == log.LevelInfo {
 						log.Info("Preload progress", attrs...)
 					} else {
@@ -325,7 +325,7 @@ func (t *Torrent) Preload(index int, size int64) {
 		target := size
 		preloaded = min(preloaded, target)
 		elapsed := time.Since(started)
-		attrs := preloadAttrs(hash, preloaded, target, speed, torrent.Stats())
+		attrs := preloadAttrs(hash, preloaded, target, speed, torrent.Stats(), t.cacheReaders())
 		attrs = append(attrs, "elapsed", elapsed.Truncate(10*time.Millisecond))
 		if secs := elapsed.Seconds(); secs > 0 {
 			attrs = append(attrs, "avg_speed", utils2.Format(float64(preloaded)/secs)+"/s")
@@ -339,14 +339,15 @@ const preloadInfoEvery = 5
 
 // preloadAttrs are the fields every preload record carries: how much of the target is
 // read, the download speed and the swarm.
-func preloadAttrs(hash string, preloaded, target int64, speed float64, st torrent.TorrentStats) []any {
+func preloadAttrs(hash string, preloaded, target int64, speed float64, st torrent.TorrentStats, readers int) []any {
 	attrs := []any{log.AttrSub, "preload", "hash", hash,
 		"preloaded", utils2.Format(float64(preloaded)), "target", utils2.Format(float64(target))}
 	if target > 0 {
 		attrs = append(attrs, "percent", int(preloaded*100/target))
 	}
 	return append(attrs, "speed", utils2.Format(speed)+"/s",
-		"peers", st.ActivePeers, "total_peers", st.TotalPeers, "seeds", st.ConnectedSeeders)
+		"peers", st.ActivePeers, "total_peers", st.TotalPeers, "seeds", st.ConnectedSeeders,
+		"readers", readers)
 }
 
 // preloadSpans splits a preload into [0, head) and [tail, fileLen).

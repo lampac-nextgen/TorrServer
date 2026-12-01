@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"path"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -23,6 +24,10 @@ import (
 
 // Add atomic counter for concurrent streams
 var activeStreams int32
+
+// streamSeq numbers every request that reaches Stream. It only grows, so the sid in a
+// Connect record matches exactly one Disconnect record; activeStreams goes back down.
+var streamSeq atomic.Uint64
 
 // type contextResponseWriter struct {
 // 	http.ResponseWriter
@@ -41,7 +46,8 @@ var activeStreams int32
 
 func (t *Torrent) Stream(fileID int, req *http.Request, resp http.ResponseWriter) error {
 	// Increment active streams counter
-	streamID := atomic.AddInt32(&activeStreams, 1)
+	atomic.AddInt32(&activeStreams, 1)
+	streamID := streamSeq.Add(1)
 	defer atomic.AddInt32(&activeStreams, -1)
 	// Stream disconnect timeout (same as torrent)
 	streamTimeout := sets.BTsets.TorrentDisconnectTimeout
@@ -109,7 +115,7 @@ func (t *Torrent) Stream(fileID int, req *http.Request, resp http.ResponseWriter
 	if tlog.Enabled(tlog.LevelDebug) {
 		dl = tlog.With(tlog.AttrSub, "stream", "sid", streamID, "hash", t.Hash().HexString(), "file", fileID)
 		remote := req.RemoteAddr
-		dl.Debug("Connect client", "remote", remote, "path", file.Path(), "range", req.Header.Get("Range"),
+		dl.Debug("Connect client", "remote", remote, "name", path.Base(file.Path()), "range", req.Header.Get("Range"),
 			"active", atomic.LoadInt32(&activeStreams), "readers", t.cacheReaders())
 	}
 
@@ -190,9 +196,13 @@ func (t *Torrent) Stream(fileID int, req *http.Request, resp http.ResponseWriter
 	body.release()
 
 	if dl != nil {
-		dl.Debug("Disconnect client", "status", dw.status, "sent", dw.sent, "first_byte", dw.firstByte(),
-			"dur", time.Since(dw.start).Round(time.Millisecond), "ctx_err", req.Context().Err(),
-			"readers", t.cacheReaders())
+		args := []any{"status", dw.status, "sent", dw.sent, "first_byte", dw.firstByte(),
+			"dur", time.Since(dw.start).Round(time.Millisecond)}
+		// The context error is the reason a client left early; a clean finish has none.
+		if err := req.Context().Err(); err != nil {
+			args = append(args, "ctx_err", err)
+		}
+		dl.Debug("Disconnect client", append(args, "readers", t.cacheReaders())...)
 	}
 	return nil
 }

@@ -48,7 +48,7 @@ func TestPreloadLogsStartAndFinish(t *testing.T) {
 			t.Errorf("start record lacks %q: %q", want, started)
 		}
 	}
-	for _, want := range []string{"preloaded=", "target=", "percent=", "speed=", "peers=", "total_peers=", "seeds=", "elapsed=", "avg_speed="} {
+	for _, want := range []string{"preloaded=", "target=", "percent=", "speed=", "peers=", "total_peers=", "seeds=", "readers=", "elapsed=", "avg_speed="} {
 		if !strings.Contains(finished, want) {
 			t.Errorf("finish record lacks %q: %q", want, finished)
 		}
@@ -56,7 +56,7 @@ func TestPreloadLogsStartAndFinish(t *testing.T) {
 }
 
 func TestPreloadAttrsPercent(t *testing.T) {
-	got := preloadAttrs("h", 50, 200, 1024, torrent.TorrentStats{})
+	got := preloadAttrs("h", 50, 200, 1024, torrent.TorrentStats{}, 2)
 	var percent any
 	for i := 0; i+1 < len(got); i += 2 {
 		if got[i] == "percent" {
@@ -67,7 +67,7 @@ func TestPreloadAttrsPercent(t *testing.T) {
 		t.Fatalf("percent = %v, want 25 (%v)", percent, got)
 	}
 	// No target: no percent, no division by zero.
-	for _, v := range preloadAttrs("h", 5, 0, 0, torrent.TorrentStats{}) {
+	for _, v := range preloadAttrs("h", 5, 0, 0, torrent.TorrentStats{}, 0) {
 		if v == "percent" {
 			t.Fatal("percent reported without a target")
 		}
