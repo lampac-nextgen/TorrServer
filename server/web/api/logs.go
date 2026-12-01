@@ -124,7 +124,7 @@ func setLogLevel(c *gin.Context) {
 // downloadLogs godoc
 //
 //	@Summary		Download the log
-//	@Description	Returns the log file when one is configured (-l), otherwise the in-memory buffer as text.
+//	@Description	Returns the log file when one is configured (-l), otherwise the in-memory buffer in the configured format (text or json lines).
 //
 //	@Tags			API
 //
@@ -141,7 +141,7 @@ func downloadLogs(c *gin.Context) {
 			return
 		}
 	}
-	c.Data(http.StatusOK, "text/plain; charset=utf-8", []byte(strings.Join(log.RecentLines(), "\n")+"\n"))
+	c.Data(http.StatusOK, "text/plain; charset=utf-8", []byte(strings.Join(log.RecentRaw(), "\n")+"\n"))
 }
 
 func logLevelName() string {

@@ -55,7 +55,7 @@ Data is in fields, so it can be filtered by `sub` or searched in the web UI.
 | `Bot started` | tgbot | `username` |
 | `Log level changed` | api | `from`, `to`; a switch to `debug` is a `warn` so it shows at any level |
 
-Links in records are reduced to what is safe to share: a magnet keeps its hash and name (`xt`, `dn`) and loses the tracker URLs with their passkeys, and a proxy URL is written as `scheme://host`.
+Links in records are reduced to what is safe to share: a magnet keeps its hash and name (`xt`, `dn`) and loses the tracker URLs with their passkeys, an http(s) link or proxy URL is written as `scheme://host` (the path can carry a token too). Text from the BitTorrent library and request bodies in the access log go through the same redaction: every URL in them is cut to `scheme://host`.
 
 A `Close cache` with none of the three torrent records before it for the same hash means the server stopped or the BitTorrent client was replaced (saving settings does that).
 
@@ -71,7 +71,7 @@ The last 500 records are kept in memory. The calls below need the same authoriza
 
 - `GET /logs?level=&sub=&q=&limit=` returns them with the current level and the list of subsystems.
 - `POST /logs/level` with `{"level":"debug"}` changes the level until restart. It answers `403` in read-only mode.
-- `GET /logs/download` returns the log file, or the buffer when no file is configured.
+- `GET /logs/download` returns the log file, or the buffer (in the configured text or json format) when no file is configured.
 
 ## Logs in the web UI
 
@@ -79,4 +79,4 @@ The Logs dialog (sidebar, the More sheet on a phone, or the command palette) sho
 
 ## Web access log
 
-`--weblogpath` / `-w` (`TS_WEB_LOG_PATH`) writes one line per request: status, client address, method, path with query and the request body. The body is logged as received, so it can contain keys from the settings form (TMDB and Torznab keys, proxy credentials) and magnet links with tracker passkeys. Keep this file out of bug reports. It rotates by the same size and count as the server log.
+`--weblogpath` / `-w` (`TS_WEB_LOG_PATH`) writes one line per request: status, client address, method, path with query and the request body. The client address is the socket address, not `X-Forwarded-For`. Bodies are cut to 1 KiB with URLs reduced to `scheme://host`, and the bodies of `/settings`, `/storage/settings` and `/ssl` are not written. With `--logformat json` each line is a JSON record (`sub` `access`), so the file can be shared with the server log. It rotates by the same size and count as the server log.

@@ -6,11 +6,13 @@ import (
 	"os"
 	"strconv"
 	"sync"
+	"time"
 )
 
 const (
 	defaultMaxSize = 50 << 20
 	defaultKeep    = 3
+	rotateRetry    = 10 * time.Second
 )
 
 // rotator is an append-only log file that moves itself to path.1, path.2, …
@@ -28,6 +30,9 @@ type rotator struct {
 	size   int64
 	onOpen func(*os.File)
 	closed bool
+	// retryAt delays the next rotation after a failed one (a read-only directory),
+	// so every record does not close, rename and reopen the file.
+	retryAt time.Time
 }
 
 func openRotator(path string, max int64, keep int, onOpen func(*os.File)) (*rotator, error) {
@@ -114,9 +119,12 @@ func (r *rotator) Write(p []byte) (int, error) {
 			return 0, fmt.Errorf("log reopen: %w", err)
 		}
 	}
-	if r.size > 0 && r.size+int64(len(p)) > r.max {
-		if err := r.rotateLocked(); err != nil && r.f == nil {
-			return 0, fmt.Errorf("log rotate: %w", err)
+	if r.size > 0 && r.size+int64(len(p)) > r.max && time.Now().After(r.retryAt) {
+		if err := r.rotateLocked(); err != nil {
+			r.retryAt = time.Now().Add(rotateRetry)
+			if r.f == nil {
+				return 0, fmt.Errorf("log rotate: %w", err)
+			}
 		}
 	}
 	n, err := r.f.Write(p)

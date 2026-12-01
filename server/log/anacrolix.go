@@ -31,7 +31,7 @@ func (libHandler) Handle(r anlog.Record) {
 		return
 	}
 
-	text := safeString(r.Text)
+	text := Redact(safeString(r.Text))
 	if inferred {
 		level = inferLibLevel(text)
 		if !Enabled(level) {
@@ -47,14 +47,14 @@ func (libHandler) Handle(r anlog.Record) {
 	var ctx []string
 	r.Values(func(v interface{}) bool {
 		if k, val, ok := libItem(v); ok {
-			attrs = append(attrs, slog.String(k, val))
+			attrs = append(attrs, slog.String(k, Redact(val)))
 		} else if s, ok := libContext(v); ok {
 			ctx = append(ctx, s)
 		}
 		return true
 	})
 	if len(ctx) > 0 {
-		attrs = append(attrs, slog.String("ctx", strings.Join(ctx, " ")))
+		attrs = append(attrs, slog.String("ctx", Redact(strings.Join(ctx, " "))))
 	}
 	if src != "" && (level == LevelDebug || level >= LevelError) {
 		attrs = append(attrs, slog.String(AttrSrc, src))

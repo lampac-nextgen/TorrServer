@@ -20,6 +20,8 @@ type Entry struct {
 	Sub   string     `json:"sub,omitempty"`
 	Msg   string     `json:"msg"`
 	Line  string     `json:"line"`
+	// Raw is the record as written to the sink: Line in text format, one JSON object in json.
+	Raw string `json:"-"`
 }
 
 // MarshalJSON writes the level as its name ("info"), the way the API shows it.
@@ -88,6 +90,19 @@ func RecentLines() []string {
 	out := make([]string, len(es))
 	for i, e := range es {
 		out[i] = e.Line
+	}
+	return out
+}
+
+// RecentRaw returns the buffered records as they were written (text or JSON), oldest first.
+func RecentRaw() []string {
+	es := core.ring.snapshot()
+	out := make([]string, len(es))
+	for i, e := range es {
+		out[i] = e.Raw
+		if out[i] == "" {
+			out[i] = e.Line
+		}
 	}
 	return out
 }

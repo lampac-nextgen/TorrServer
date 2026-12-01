@@ -123,3 +123,15 @@ func TestStreamSIDIsUniqueAndCtxErrOnlyWhenSet(t *testing.T) {
 		t.Errorf("the full path is back in the record:\n%s", out)
 	}
 }
+
+func TestStreamDebugWriterForwardsFlushAndUnwrap(t *testing.T) {
+	rec := httptest.NewRecorder()
+	w := &streamDebugWriter{ResponseWriter: rec}
+	w.Flush()
+	if !rec.Flushed {
+		t.Error("Flush not forwarded")
+	}
+	if w.Unwrap() != http.ResponseWriter(rec) {
+		t.Error("Unwrap must return the wrapped writer")
+	}
+}

@@ -70,10 +70,27 @@ func Init(path, webpath string) {
 // server keeps logging there.
 func InitWith(o Options) {
 	// A second Init (the embedded host stops and starts the server) must not leave the
-	// previous files open.
-	closeFiles()
+	// previous files open. They are closed only after the sink points at the new ones,
+	// so a record written meanwhile goes to the old file and is not lost.
 	filesMu.Lock()
-	defer filesMu.Unlock()
+	oldLog, oldWeb := logFile, webLogFile
+	logFile, webLogFile, webLog = nil, nil, nil
+	initLocked(o)
+	filesMu.Unlock()
+	closeRotators(oldLog, oldWeb)
+}
+
+func closeRotators(l, w *rotator) {
+	if l != nil {
+		_ = l.Close()
+	}
+	if w != nil && w != l {
+		_ = w.Close()
+	}
+}
+
+// initLocked opens the files and applies the options; filesMu is held.
+func initLocked(o Options) {
 	path, webpath := o.Path, o.WebPath
 	shared := path != "" && webpath != "" && filepath.Clean(path) == filepath.Clean(webpath)
 	if path != "" {
@@ -157,14 +174,10 @@ func Close() {
 
 func closeFiles() {
 	filesMu.Lock()
-	defer filesMu.Unlock()
-	if logFile != nil {
-		_ = logFile.Close()
-	}
-	if webLogFile != nil && webLogFile != logFile {
-		_ = webLogFile.Close()
-	}
+	l, w := logFile, webLogFile
 	logFile, webLogFile, webLog = nil, nil, nil
+	filesMu.Unlock()
+	closeRotators(l, w)
 }
 
 var levelPinned atomic.Bool
@@ -352,10 +365,34 @@ func Panic(msg string, r any) {
 	std.log(LevelError, fmt.Sprintf("%s: %v", msg, r), []any{AttrStack, string(debug.Stack())})
 }
 
+// WebLogln writes one access-log line. In json format the line is a JSON record
+// (sub "access"), so a file shared with the server log stays valid JSON lines.
 func WebLogln(v ...interface{}) {
-	if wl := getWebLog(); wl != nil {
-		wl.Println(v...)
+	wl := getWebLog()
+	if wl == nil {
+		return
 	}
+	if CurrentFormat() == FormatJSON {
+		msg := strings.TrimRight(fmt.Sprintln(v...), "\r\n")
+		_, _ = wl.Writer().Write(appendJSON(nil, slog.NewRecord(time.Now(), LevelInfo, msg, 0), "access", nil, ""))
+		return
+	}
+	wl.Println(v...)
+}
+
+// bodyMaxLogged caps the request body copied into one access-log line.
+const bodyMaxLogged = 1024
+
+// bodyHiddenPaths carry keys, credentials or proxy URLs in the request body.
+var bodyHiddenPaths = []string{"/settings", "/storage/settings", "/ssl"}
+
+func logBody(path string, b []byte) string {
+	for _, p := range bodyHiddenPaths {
+		if path == p || strings.HasPrefix(path, p+"/") {
+			return "body hidden"
+		}
+	}
+	return Redact(Cut(string(b), bodyMaxLogged))
 }
 
 func WebLogger() gin.HandlerFunc {
@@ -369,14 +406,14 @@ func WebLogger() gin.HandlerFunc {
 		if !strings.HasPrefix(c.Request.Header.Get("Content-Type"), "multipart/form-data") {
 			bodyBytes, _ := io.ReadAll(c.Request.Body)
 			c.Request.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
-			body = string(bodyBytes)
+			body = logBody(c.Request.URL.Path, bodyBytes)
 		} else {
 			body = "body hidden, too large"
 		}
 		c.Next()
 
 		statusCode := c.Writer.Status()
-		clientIP := c.ClientIP()
+		clientIP := PeerIP(c)
 		method := c.Request.Method
 		path := c.Request.URL.Path
 		raw := c.Request.URL.RawQuery

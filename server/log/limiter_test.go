@@ -38,7 +38,7 @@ func TestLimiterBoundsItsKeys(t *testing.T) {
 	for i := 0; i < limiterMaxKeys+500; i++ {
 		l.Allow(fmt.Sprint("k", i))
 	}
-	if len(l.seen) > limiterMaxKeys {
+	if len(l.seen) > limiterMaxKeys+1 { // the table plus the overflow bucket
 		t.Fatalf("%d keys kept, cap %d", len(l.seen), limiterMaxKeys)
 	}
 	now = now.Add(2 * time.Minute)

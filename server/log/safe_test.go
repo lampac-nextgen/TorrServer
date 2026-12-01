@@ -10,7 +10,8 @@ func TestSafeLink(t *testing.T) {
 	tests := []struct{ in, want string }{
 		{magnet, "magnet:?xt=urn:btih:9070c1e6dfe784ff5d7ca3990706dc61e98217cb&dn=Show.S03"},
 		{"MAGNET:?xt=urn:btih:ab", "magnet:?xt=urn:btih:ab"}, // scheme is case-insensitive
-		{"https://user:pw@example.org/dl/a.torrent?passkey=secret#f", "https://example.org/dl/a.torrent"},
+		{"https://user:pw@example.org/dl/a.torrent?passkey=secret#f", "https://example.org"},
+		{"https://t.example/dl/PASSKEY123/a.torrent", "https://t.example"},
 		{"abcdef", "abcdef"},
 	}
 	for _, tc := range tests {
@@ -19,8 +20,8 @@ func TestSafeLink(t *testing.T) {
 			t.Errorf("SafeLink(%q) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
-	for _, leak := range []string{"secret", "pw@", "t-ru.org"} {
-		for _, in := range []string{magnet, "https://user:pw@example.org/a?passkey=secret"} {
+	for _, leak := range []string{"secret", "pw@", "t-ru.org", "PASSKEY"} {
+		for _, in := range []string{magnet, "https://user:pw@example.org/a?passkey=secret", "https://t.example/dl/PASSKEY123/a"} {
 			if strings.Contains(SafeLink(in), leak) {
 				t.Errorf("SafeLink(%q) leaks %q", in, leak)
 			}
@@ -39,5 +40,21 @@ func TestSafeURL(t *testing.T) {
 		if got := SafeURL(in); got != "(invalid)" {
 			t.Errorf("SafeURL(%q) = %q", in, got)
 		}
+	}
+}
+
+func TestRedact(t *testing.T) {
+	in := "announce error Get \"http://t.example/announce?passkey=XYZ\": dial failed; magnet:?xt=urn:btih:ab&tr=http://x/a?k=1 end"
+	got := Redact(in)
+	for _, leak := range []string{"XYZ", "passkey", "k=1", "/announce"} {
+		if strings.Contains(got, leak) {
+			t.Errorf("Redact leaks %q: %s", leak, got)
+		}
+	}
+	if !strings.Contains(got, "http://t.example") || !strings.Contains(got, "urn:btih:ab") {
+		t.Errorf("Redact dropped host or hash: %s", got)
+	}
+	if Redact("plain text") != "plain text" {
+		t.Error("plain text changed")
 	}
 }

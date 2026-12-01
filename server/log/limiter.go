@@ -23,6 +23,9 @@ type limitState struct {
 // limiterMaxKeys bounds the memory a flood of distinct keys (spoofed addresses) can take.
 const limiterMaxKeys = 4096
 
+// overflowKey is the shared bucket for keys that arrive while the table is full.
+const overflowKey = "\x00overflow"
+
 // NewLimiter returns a Limiter that passes each key once per interval.
 func NewLimiter(interval time.Duration) *Limiter {
 	return &Limiter{interval: interval, now: time.Now, seen: map[string]*limitState{}}
@@ -40,10 +43,15 @@ func (l *Limiter) Allow(key string) (ok bool, suppressed int) {
 			l.pruneLocked(now)
 		}
 		if len(l.seen) >= limiterMaxKeys {
-			return false, 0
+			// Still full: new keys share one bucket, so the flood is counted and
+			// reported once per interval instead of hiding the next new client.
+			key = overflowKey
+			st = l.seen[key]
 		}
-		l.seen[key] = &limitState{last: now}
-		return true, 0
+		if st == nil {
+			l.seen[key] = &limitState{last: now}
+			return true, 0
+		}
 	}
 	if now.Sub(st.last) < l.interval {
 		st.suppressed++

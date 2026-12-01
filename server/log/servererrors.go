@@ -32,7 +32,8 @@ func ServerErrors() gin.HandlerFunc {
 		}
 		route := c.FullPath()
 		if route == "" {
-			route = c.Request.URL.Path
+			// The raw path is client-chosen; as a key it would flood the limiter.
+			route = "(no route)"
 		}
 		ok, held := serverErrorLimiter.Allow(c.Request.Method + " " + route)
 		if !ok {

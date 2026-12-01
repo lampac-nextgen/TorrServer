@@ -216,6 +216,15 @@ type streamDebugWriter struct {
 	sent   int64
 }
 
+// Unwrap lets http.ResponseController reach the real writer (flush, deadlines).
+func (w *streamDebugWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (w *streamDebugWriter) Flush() {
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
 func (w *streamDebugWriter) WriteHeader(code int) {
 	if w.status == 0 {
 		w.status = code

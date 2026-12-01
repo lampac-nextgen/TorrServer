@@ -153,11 +153,12 @@ func (h *handler) Handle(_ context.Context, r slog.Record) error {
 
 	h.s.mu.Lock()
 	defer h.s.mu.Unlock()
-	h.s.ring.add(Entry{Time: r.Time, Level: r.Level, Sub: sub, Msg: sanitizeLine(r.Message), Line: string(bytes.TrimRight(text, "\n"))})
 	out := text
 	if h.s.format == FormatJSON {
 		out = appendJSON(nil, r, sub, fields, stack)
 	}
+	h.s.ring.add(Entry{Time: r.Time, Level: r.Level, Sub: sub, Msg: sanitizeLine(r.Message),
+		Line: string(bytes.TrimRight(text, "\n")), Raw: string(bytes.TrimRight(out, "\n"))})
 	_, err := h.s.w.Write(out)
 	return err
 }
