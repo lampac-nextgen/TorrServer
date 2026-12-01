@@ -40,6 +40,8 @@ Data is in fields, so it can be filtered by `sub` or searched in the web UI.
 | `Listening` | btserver | `port`, the BitTorrent port after the client is up |
 | `Loading torrent from DB` | torr | `hash`, once per torrent however many requests ask for it |
 | `Torrent closed by idle timeout`, `Torrent dropped by request`, `Torrent removed by request` | torr | `hash`, the reason a torrent was closed; the removal record also has `title` and `loaded` (false when the torrent had idled out of memory and only the DB row went) |
+| `Torrent info received` | torr | `hash`, `name`, `size`, `files`, `piece_size`, `wait` (time from add to metadata); once per torrent |
+| `Torrent summary` | torr | `hash`, `read` (useful bytes downloaded), `uploaded`, `peak_speed`, `age` in seconds; written when the torrent leaves memory, for any reason |
 | `Create cache`, `Close cache` | cache | `name`, `hash`; on close also `age` (seconds the cache lived) and `filled` (bytes held) |
 | `Request failed` | web | `method`, `path` (no query), `status`, `dur`, `client`, `err`; every 5xx, once per route every 10 s with `suppressed` |
 | `Request blocked` | waf | `client`, `reason` (`blacklist`, `not in whitelist`, `referer`, `unknown address`), `path`; once per client and reason a minute |

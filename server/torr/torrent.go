@@ -55,6 +55,8 @@ type Torrent struct {
 	BitRate         string
 
 	expiredTime time.Time
+	opened      time.Time
+	infoLogged  atomic.Bool
 	// WaitInfo calls in progress. expired() leaves the torrent alone while one waits:
 	// WaitInfo has its own longer deadline and its callers close or retry on failure.
 	infoWaiters atomic.Int32
@@ -122,6 +124,7 @@ func NewTorrent(spec *torrent.TorrentSpec, bt *BTServer) (*Torrent, error) {
 	torr.TorrentSpec = spec
 	torr.AddExpiredTime(timeout)
 	torr.Timestamp = time.Now().Unix()
+	torr.opened = time.Now()
 
 	go torr.watch()
 
@@ -177,6 +180,14 @@ func (t *Torrent) WaitInfo() bool {
 	case <-torrent.GotInfo():
 		if t.TorrentSpec != nil && len(t.InfoBytes) == 0 {
 			t.InfoBytes = torrent.Metainfo().InfoBytes
+		}
+		if t.infoLogged.CompareAndSwap(false, true) {
+			if info := torrent.Info(); info != nil {
+				log.Info("Torrent info received", log.AttrSub, "torr", "hash", t.Hash().HexString(),
+					"name", info.Name, "size", utils2.Format(float64(info.TotalLength())),
+					"files", len(info.UpvertedFiles()), "piece_size", utils2.Format(float64(info.PieceLength)),
+					"wait", time.Since(t.opened).Round(time.Millisecond).String())
+			}
 		}
 		if t.bt != nil {
 			// bt.storage is replaced by Connect under bt.mu; snapshot it under the
@@ -404,6 +415,12 @@ func (t *Torrent) drop() {
 	t.muTorrent.Lock()
 	defer t.muTorrent.Unlock()
 	if t.Torrent != nil {
+		st := t.Stats()
+		log.Info("Torrent summary", log.AttrSub, "torr", "hash", t.Torrent.InfoHash().HexString(),
+			"read", utils2.Format(float64(st.BytesReadUsefulData.Int64())),
+			"uploaded", utils2.Format(float64(st.BytesWrittenData.Int64())),
+			"peak_speed", utils2.Format(t.PeakDownloadSpeed)+"/s",
+			"age", int64(time.Since(t.opened).Seconds()))
 		t.Drop()
 		t.Torrent = nil
 	}

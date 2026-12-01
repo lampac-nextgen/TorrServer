@@ -20,6 +20,16 @@ func removalRecords(hash string, since time.Time) []string {
 	return out
 }
 
+func recordsFor(msg, hash string, since time.Time) []string {
+	var out []string
+	for _, e := range log.Search(log.Query{MinLevel: log.LevelDebug, Sub: "torr", Contains: msg}) {
+		if !e.Time.Before(since) && strings.Contains(e.Line, hash) {
+			out = append(out, e.Line)
+		}
+	}
+	return out
+}
+
 // Removing a torrent is logged whether or not it is loaded: a torrent that idled out of
 // memory is deleted from the DB alone, and that path used to say nothing.
 func TestRemoveTorrentIsLogged(t *testing.T) {
@@ -47,8 +57,19 @@ func TestRemoveTorrentIsLogged(t *testing.T) {
 	if err != nil || !tor.GotInfo() {
 		t.Fatalf("AddTorrent: %v", err)
 	}
+	hash := live.Spec.InfoHash.HexString()
+	if n := len(recordsFor("Torrent info received", hash, time.Time{})); n != 1 {
+		t.Fatalf("info records = %d, want 1", n)
+	}
+	tor.GotInfo() // a second request must not repeat it
+	if n := len(recordsFor("Torrent info received", hash, time.Time{})); n != 1 {
+		t.Fatalf("info records after second GotInfo = %d, want 1", n)
+	}
 	began = time.Now()
 	RemTorrent(live.Spec.InfoHash.HexString())
+	if got := recordsFor("Torrent summary", hash, began); len(got) != 1 || !strings.Contains(got[0], "read=") || !strings.Contains(got[0], "age=") {
+		t.Fatalf("summary: %v", got)
+	}
 	got = removalRecords(live.Spec.InfoHash.HexString(), began)
 	if len(got) != 1 || !strings.Contains(got[0], "loaded=true") || !strings.Contains(got[0], `title="Live show"`) {
 		t.Fatalf("loaded removal: %v", got)

@@ -429,7 +429,7 @@ func Shutdown() {
 	}
 	bts.Disconnect()
 	sets.CloseDB()
-	log.Info("Shutdown requested, exiting", log.AttrSub, "server")
+	log.Info("Shutting down", log.AttrSub, "server")
 	os.Exit(0)
 }
 
