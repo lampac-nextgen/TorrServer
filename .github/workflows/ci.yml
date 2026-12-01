@@ -15,10 +15,114 @@ concurrency:
 permissions:
   contents: read
 
+# Job graph (see docs/testing.md):
+#
+#   changes ─┬─ lint ─────────────┐
+#            ├─ test ─────────────┤
+#            ├─ bench ────────────┤
+#            ├─ goreleaser-check ─┤
+#            ├─ web-check ─┐      │
+#            ├─ web-unit ──┼─ web ┤
+#            ├─ web-e2e ───┘      ├─ ci-gate
+#            └─ web-build ─┬─ build ─┤
+#                          └─ e2e-real (advisory, not in the gate)
+#
+# `changes` decides what runs. On a pull request an untouched area is skipped; a push to
+# master always runs everything (it also feeds the benchmark history). A skipped job counts as
+# passing for branch protection, so `ci-gate` is the one check that says "this PR is green".
+# The web bundle is built once in `web-build` and reused by `build` and `e2e-real`.
+
 jobs:
+  changes:
+    name: Changes filter
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      go: ${{ steps.scope.outputs.go }}
+      web: ${{ steps.scope.outputs.web }}
+      any: ${{ steps.scope.outputs.any }}
+      release: ${{ steps.scope.outputs.release }}
+      real: ${{ steps.filter.outputs.real }}
+    steps:
+      # A pull request is diffed through the API. Only a push needs a checkout.
+      - name: Checkout
+        if: github.event_name == 'push'
+        uses: actions/checkout@v7
+
+      - name: Detect relevant changes
+        id: filter
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            go:
+              - 'server/**'
+              - 'gen_web.go'
+              - 'Makefile'
+              - '.goreleaser*.yaml'
+              - '.testcoverage.yml'
+              - '.github/versions.env'
+              - '.github/actions/**'
+              - '.github/workflows/ci.yml'
+            web:
+              - 'web/**'
+              # The mocked e2e serves the embedded copy (web/e2e/fixtures/static-server.ts).
+              - 'server/web/pages/**'
+              - 'gen_web.go'
+              - '.github/actions/**'
+              - '.github/workflows/ci.yml'
+            release:
+              - '.goreleaser*.yaml'
+              - 'packaging/**'
+              - 'Makefile'
+              - '.github/versions.env'
+              - '.github/workflows/ci.yml'
+            real:
+              - 'web/src/**'
+              - 'web/e2e/**'
+              - 'web/playwright.config.ts'
+              - 'web/package.json'
+              - 'web/yarn.lock'
+              - 'web/vite.config.ts'
+              - 'gen_web.go'
+              - 'server/cmd/**'
+              - 'server/web/**'
+              - 'server/torr/**'
+              - 'server/settings/**'
+              - 'Makefile'
+              - '.github/actions/**'
+              - '.github/workflows/ci.yml'
+
+      - name: Resolve scope
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          GO: ${{ steps.filter.outputs.go }}
+          WEB: ${{ steps.filter.outputs.web }}
+          RELEASE: ${{ steps.filter.outputs.release }}
+        run: |
+          if [ "$EVENT" = push ]; then
+            GO=true WEB=true RELEASE=true
+          fi
+          # `any` starts web-build and build. A release-only change (packaging/, GoReleaser files)
+          # still needs the build: the `binary` build runs packaging/appimage/build.sh as a post hook.
+          ANY=false
+          if [ "$GO" = true ] || [ "$WEB" = true ] || [ "$RELEASE" = true ]; then ANY=true; fi
+          {
+            echo "go=$GO"
+            echo "web=$WEB"
+            echo "release=$RELEASE"
+            echo "any=$ANY"
+          } | tee -a "$GITHUB_OUTPUT"
+
   lint:
     name: Lint (Go)
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: server
@@ -26,34 +130,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Load toolchain versions
-        working-directory: ${{ github.workspace }}
-        run: grep -v '^#' .github/versions.env >> "$GITHUB_ENV"
-
       - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: server/go.sum
+        uses: ./.github/actions/setup-go
 
       - name: Install golangci-lint
         uses: golangci/golangci-lint-action@v9
         with:
-          version: latest
+          # Pinned so a new release cannot turn a green PR red. Bump on purpose.
+          version: v2.15.0
           working-directory: server
           install-only: true
           verify: true
 
-      - name: go fmt
-        run: |
-          unformatted=$(gofmt -l .)
-          if [ -n "$unformatted" ]; then
-            echo "The following files need gofmt:" >&2
-            echo "$unformatted" >&2
-            exit 1
-          fi
-          echo "OK: gofmt clean"
-
+      # `golangci-lint fmt` runs gofmt with simplify (-s) and goimports from .golangci.yml,
+      # which is a superset of `gofmt -l`.
       - name: golangci-lint fmt
         run: |
           diff=$(golangci-lint fmt -d ./...)
@@ -69,24 +159,18 @@ jobs:
 
   test:
     name: Race Tests & Coverage
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
-    permissions:
-      contents: read
-      actions: write
-      pull-requests: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Load toolchain versions
-        run: grep -v '^#' .github/versions.env >> "$GITHUB_ENV"
-
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: ./.github/actions/setup-go
         with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: server/go.sum
+          build-cache: test
 
       - name: Run unit tests with race detector
         run: make test
@@ -105,6 +189,34 @@ jobs:
             echo
             echo "${{ steps.coverage.outputs.total-coverage }}% · floor 70%"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: server/coverage.out
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # Split from `test` so the benchmarks run beside the race tests, not after them.
+  # A failed `make bench` still fails the gate; only the regression alert is advisory.
+  bench:
+    name: Benchmarks
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: ./.github/actions/setup-go
 
       - name: Restore benchmark history
         uses: actions/cache/restore@v6
@@ -171,20 +283,21 @@ jobs:
           path: .cache/benchmark
           key: go-bench-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Upload coverage and benchmark reports
+      - name: Upload benchmark report
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: test-and-bench-reports
-          path: |
-            server/coverage.out
-            server/bench.txt
+          name: bench-reports
+          path: server/bench.txt
           retention-days: 14
           if-no-files-found: ignore
 
   goreleaser-check:
     name: GoReleaser config
+    needs: changes
+    if: needs.changes.outputs.release == 'true'
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -205,7 +318,10 @@ jobs:
 
   web-check:
     name: Web checks (typecheck lint i18n)
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
@@ -213,15 +329,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-          cache: yarn
-          cache-dependency-path: web/yarn.lock
-
-      - name: Install dependencies
-        run: yarn install --frozen-lockfile
+      - name: Set up web
+        uses: ./.github/actions/setup-web
 
       - name: Typecheck
         run: yarn typecheck
@@ -234,7 +343,10 @@ jobs:
 
   web-unit:
     name: Web unit tests (vitest, coverage floor)
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
@@ -242,15 +354,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-          cache: yarn
-          cache-dependency-path: web/yarn.lock
-
-      - name: Install dependencies
-        run: yarn install --frozen-lockfile
+      - name: Set up web
+        uses: ./.github/actions/setup-web
 
       # Fails when coverage drops below test.coverage.thresholds in web/vite.config.ts.
       - name: Test
@@ -270,8 +375,11 @@ jobs:
           " >> "$GITHUB_STEP_SUMMARY"
 
   web-e2e:
-    name: Web E2E (mocked) and build
+    name: Web E2E (mocked)
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
@@ -279,15 +387,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-          cache: yarn
-          cache-dependency-path: web/yarn.lock
-
-      - name: Install dependencies
-        run: yarn install --frozen-lockfile
+      - name: Set up web
+        uses: ./.github/actions/setup-web
 
       # The browser download is keyed by the lockfile (it pins the Playwright version).
       - name: Cache Playwright browsers
@@ -303,12 +404,6 @@ jobs:
       - name: E2E (mocked)
         run: yarn test:e2e
 
-      - name: Build
-        run: yarn build
-        env:
-          # Ensure release-like embed build (no localhost API baked in)
-          VITE_SERVER_HOST: ""
-
       - name: Upload failure artifacts
         if: failure()
         uses: actions/upload-artifact@v7
@@ -317,93 +412,89 @@ jobs:
           path: web/e2e/.artifacts
           if-no-files-found: ignore
 
-  # Single required status for the web UI. Keeps the historical job name so branch protection
-  # keeps working while the work above runs in parallel.
-  web:
-    name: Web (typecheck lint test build)
+  # The one production web bundle. `build` embeds it and `e2e-real` serves it.
+  web-build:
+    name: Web build
+    needs: changes
+    if: needs.changes.outputs.any == 'true'
     runs-on: ubuntu-26.04
-    needs: [web-check, web-unit, web-e2e]
-    if: always()
-    steps:
-      - name: All web jobs passed
-        run: |
-          echo "web-check: ${{ needs.web-check.result }}"
-          echo "web-unit: ${{ needs.web-unit.result }}"
-          echo "web-e2e: ${{ needs.web-e2e.result }}"
-          test "${{ needs.web-check.result }}" = success
-          test "${{ needs.web-unit.result }}" = success
-          test "${{ needs.web-e2e.result }}" = success
-
-  e2e-changes:
-    name: E2E paths filter
-    runs-on: ubuntu-26.04
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      real: ${{ steps.filter.outputs.real }}
+    timeout-minutes: 15
+    env:
+      VITE_TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+      # Release-like embed build (no localhost API baked in).
+      VITE_SERVER_HOST: ""
+    defaults:
+      run:
+        working-directory: web
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Detect relevant changes
-        id: filter
-        uses: dorny/paths-filter@v4
+      - name: Set up web
+        uses: ./.github/actions/setup-web
+
+      - name: Build
+        run: yarn build
+
+      - name: Upload web bundle
+        uses: actions/upload-artifact@v7
         with:
-          filters: |
-            real:
-              - 'web/src/**'
-              - 'web/e2e/**'
-              - 'web/playwright.config.ts'
-              - 'web/package.json'
-              - 'server/web/**'
-              - 'server/torr/**'
-              - 'server/settings/**'
-              - 'Makefile'
-              - '.github/workflows/ci.yml'
+          name: web-dist
+          path: web/build
+          retention-days: 1
+          if-no-files-found: error
+
+  # Single required status for the web UI. Keeps the historical job name so branch protection
+  # keeps working while the work above runs in parallel. Skipped jobs (no web changes) pass.
+  web:
+    name: Web (typecheck lint test build)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    needs: [changes, web-check, web-unit, web-e2e, web-build]
+    if: always()
+    steps:
+      - name: All web jobs passed or were skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null
 
   e2e-real:
     name: E2E (real server)
-    needs: e2e-changes
-    if: needs.e2e-changes.outputs.real == 'true'
+    needs: [changes, web-build]
+    if: needs.changes.outputs.real == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
-    # Advisory until the suite has a track record on shared runners.
+    # Advisory until the suite has a track record on shared runners. Not part of ci-gate.
     continue-on-error: true
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Load toolchain versions
-        run: grep -v '^#' .github/versions.env >> "$GITHUB_ENV"
-
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: ./.github/actions/setup-go
         with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: server/go.sum
+          build-cache: e2e-real
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-          cache: yarn
-          cache-dependency-path: web/yarn.lock
+      - name: Set up web
+        uses: ./.github/actions/setup-web
 
-      - name: Install dependencies
-        working-directory: web
-        run: yarn install --frozen-lockfile
+      - name: Embed web bundle
+        uses: ./.github/actions/embed-web
 
-      - name: Install Playwright Chromium and ffmpeg
-        working-directory: web
+      # The browser download and the Go compile do not depend on each other.
+      - name: Install Playwright and build binaries
         run: |
-          yarn playwright install chromium --with-deps
-          sudo apt-get install -y --no-install-recommends ffmpeg
+          (cd web && yarn playwright install chromium --with-deps \
+            && sudo apt-get install -y --no-install-recommends ffmpeg) &
+          playwright=$!
+          make e2e-real-go
+          wait "$playwright"
 
-      - name: Build binaries and run suite
-        run: make e2e-real
-        env:
-          VITE_SERVER_HOST: ""
+      - name: Run suite
+        working-directory: web
+        run: yarn test:e2e:real
 
       - name: Upload failure artifacts
         if: failure()
@@ -413,45 +504,40 @@ jobs:
           path: web/e2e/.artifacts
           if-no-files-found: ignore
 
+  # Starts as soon as the web bundle exists. It no longer waits for lint and tests; ci-gate does.
   build:
     name: Build (linux amd64)
+    needs: [changes, web-build]
+    if: needs.changes.outputs.any == 'true'
     runs-on: ubuntu-22.04
-    needs: [lint, test, goreleaser-check, web]
-    env:
-      VITE_TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Load toolchain versions
-        run: grep -v '^#' .github/versions.env >> "$GITHUB_ENV"
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-          cache: yarn
-          cache-dependency-path: web/yarn.lock
-
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: ./.github/actions/setup-go
         with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: server/go.sum
+          build-cache: build
+
+      - name: Embed web bundle
+        uses: ./.github/actions/embed-web
 
       - name: Install Go toolchain wrapper (GoReleaser tool)
         run: |
           go install golang.org/dl/go${{ env.GO_VERSION }}@latest
           go${{ env.GO_VERSION }} download
 
+      # --skip=before drops the before-hooks: gen_web.go --clean (the web is built once, above),
+      # `swag init` (server/docs is committed) and the Windows gst zip (not part of --id binary).
       - name: Snapshot build (single target, no docker)
         uses: goreleaser/goreleaser-action@v7
         with:
           distribution: goreleaser
           version: "~> v2"
-          args: build --snapshot --clean --single-target --id binary
+          args: build --snapshot --clean --single-target --id binary --skip=before
         env:
           GO_BINARY: go${{ env.GO_VERSION }}
           UPX_ENABLED: false
@@ -469,3 +555,19 @@ jobs:
             exit 1
           fi
           echo "OK: no dynamic library dependencies"
+
+  # One check for the whole run. Make this the required status in branch protection.
+  # e2e-real stays out on purpose (advisory).
+  ci-gate:
+    name: CI gate
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    needs: [changes, lint, test, bench, goreleaser-check, web, build]
+    if: always()
+    steps:
+      - name: Every required job passed or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null
