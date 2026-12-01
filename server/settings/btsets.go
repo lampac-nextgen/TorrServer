@@ -255,6 +255,7 @@ func SetDefaultConfig() {
 		ImageURLRu: "https://imagetmdb.com",
 	}
 	BTsets = sets
+	log.SyncDebug(sets.EnableDebug)
 	if !ReadOnly {
 		buf, err := json.Marshal(BTsets)
 		if err != nil {

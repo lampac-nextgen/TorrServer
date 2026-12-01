@@ -34,8 +34,21 @@ var (
 	serversMu sync.Mutex
 	servers   []*http.Server
 
+	// httpErrorLimiter keeps many scanners (each passes the per-client TLS quiet period
+	// once) from filling the log: one record per kind of message every 10 seconds.
+	httpErrorLimiter = log.NewLimiter(10 * time.Second)
+
 	serverErrors = &serverErrorLog{out: func(v ...any) {
-		log.Warn(strings.TrimSpace(fmt.Sprintln(v...)), log.AttrSub, "http")
+		msg := strings.TrimSpace(fmt.Sprintln(v...))
+		ok, held := httpErrorLimiter.Allow(log.Cut(msg, 24))
+		if !ok {
+			return
+		}
+		if held > 0 {
+			log.Warn(msg, log.AttrSub, "http", "suppressed", held)
+			return
+		}
+		log.Warn(msg, log.AttrSub, "http")
 	}}
 )
 

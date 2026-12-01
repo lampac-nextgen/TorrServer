@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -74,5 +75,61 @@ func TestWebLogConcurrent(t *testing.T) {
 	wg.Wait()
 	if strings.Count(buf.String(), "line") != 40 {
 		t.Fatalf("count %d", strings.Count(buf.String(), "line"))
+	}
+}
+
+func TestWebLoggerHidesSecrets(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	var buf bytes.Buffer
+	old := getWebLog()
+	filesMu.Lock()
+	webLog = log.New(&buf, "", 0)
+	filesMu.Unlock()
+	t.Cleanup(func() { filesMu.Lock(); webLog = old; filesMu.Unlock() })
+
+	r := gin.New()
+	r.Use(WebLogger())
+	r.POST("/settings", func(c *gin.Context) { c.Status(200) })
+	r.GET("/stream", func(c *gin.Context) { c.Status(200) })
+	r.POST("/torrents", func(c *gin.Context) { c.Status(200) })
+
+	req := httptest.NewRequest(http.MethodPost, "/settings", strings.NewReader(`{"APIKey":"TOPSECRET"}`))
+	req.Header.Set("X-Forwarded-For", "9.9.9.9")
+	req.RemoteAddr = "198.51.100.9:5555"
+	r.ServeHTTP(httptest.NewRecorder(), req)
+	req = httptest.NewRequest(http.MethodPost, "/torrents", strings.NewReader(`{"link":"https://t.example/dl/PASSKEY/x?k=1"}`))
+	r.ServeHTTP(httptest.NewRecorder(), req)
+
+	req = httptest.NewRequest(http.MethodGet, "/stream?index=1&link=magnet%3A%3Fxt%3Durn%3Abtih%3Aab%26tr%3Dhttp%253A%252F%252Ft.example%252Fann%253Fpasskey%253DQUERYKEY", nil)
+	r.ServeHTTP(httptest.NewRecorder(), req)
+
+	out := buf.String()
+	if !strings.Contains(out, "urn:btih:ab") {
+		t.Errorf("hash dropped from the query: %s", out)
+	}
+	for _, leak := range []string{"TOPSECRET", "PASSKEY", "k=1", "9.9.9.9", "QUERYKEY"} {
+		if strings.Contains(out, leak) {
+			t.Errorf("access log leaks %q: %s", leak, out)
+		}
+	}
+	if !strings.Contains(out, "198.51.100.9") {
+		t.Errorf("socket address missing: %s", out)
+	}
+}
+
+func TestWebLoglnJSON(t *testing.T) {
+	var buf bytes.Buffer
+	old := getWebLog()
+	oldF := CurrentFormat()
+	filesMu.Lock()
+	webLog = log.New(&buf, " ", log.LstdFlags)
+	filesMu.Unlock()
+	SetOutput(&bytes.Buffer{}, FormatJSON)
+	t.Cleanup(func() { filesMu.Lock(); webLog = old; filesMu.Unlock(); SetOutput(os.Stderr, oldF) })
+
+	WebLogln("200 | GET /x")
+	line := strings.TrimSpace(buf.String())
+	if !strings.HasPrefix(line, "{") || !strings.Contains(line, `"sub":"access"`) || !strings.Contains(line, "GET /x") {
+		t.Fatalf("not a json access record: %q", line)
 	}
 }

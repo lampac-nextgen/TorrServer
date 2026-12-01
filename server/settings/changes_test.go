@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"server/log"
 )
 
 func TestChangedFieldsNamesWithoutValues(t *testing.T) {
@@ -39,5 +41,16 @@ func TestStringMasksTrackerLists(t *testing.T) {
 	s := &BTSets{TrackersListURL: "https://h/l?passkey=SECRET", DefaultTrackers: "http://t/announce?passkey=SECRET"}
 	if got := s.String(); strings.Contains(got, "SECRET") {
 		t.Fatalf("String leaks: %s", got)
+	}
+}
+
+func TestSetDefaultConfigResetsDebugLevel(t *testing.T) {
+	old, oldSets, oldRO := log.GetLevel(), BTsets, ReadOnly
+	ReadOnly = true // no database in this test
+	t.Cleanup(func() { log.SetLevel(old); BTsets, ReadOnly = oldSets, oldRO })
+	log.SetLevel(log.LevelDebug)
+	SetDefaultConfig()
+	if log.Enabled(log.LevelDebug) {
+		t.Fatal("reset to defaults left the level at debug")
 	}
 }

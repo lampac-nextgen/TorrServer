@@ -103,7 +103,7 @@ func (v *TDB) Set(xpath, name string, value []byte) {
 	})
 	if err != nil {
 		log.Error("Write setting failed", log.AttrSub, "settings", "path", xpath+"/"+name, "err", err)
-		log.Debug("Setting value", log.AttrSub, "settings", "path", xpath+"/"+name, "value", string(value))
+		log.Debug("Setting value size", log.AttrSub, "settings", "path", xpath+"/"+name, "bytes", len(value))
 	}
 }
 

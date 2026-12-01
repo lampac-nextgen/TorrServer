@@ -46,3 +46,22 @@ func TestLimiterBoundsItsKeys(t *testing.T) {
 		t.Fatal("expired keys were not pruned")
 	}
 }
+
+func TestLimiterOverflowBucket(t *testing.T) {
+	l := NewLimiter(time.Minute)
+	now := time.Now()
+	l.now = func() time.Time { return now }
+	for i := 0; i < limiterMaxKeys; i++ {
+		l.seen[string(rune('a'))+string(rune(i+256))] = &limitState{last: now}
+	}
+	if ok, _ := l.Allow("fresh"); !ok {
+		t.Fatal("first overflow key must pass")
+	}
+	if ok, _ := l.Allow("fresh2"); ok {
+		t.Fatal("second overflow key in the interval must be held")
+	}
+	now = now.Add(2 * time.Minute)
+	if ok, held := l.Allow("fresh3"); !ok || held != 0 {
+		t.Fatalf("after the interval: ok=%v held=%d", ok, held)
+	}
+}

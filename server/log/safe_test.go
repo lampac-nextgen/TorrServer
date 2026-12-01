@@ -1,8 +1,13 @@
 package log
 
 import (
+	"bytes"
+	"errors"
+	"net/url"
+	"os"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestSafeLink(t *testing.T) {
@@ -56,5 +61,29 @@ func TestRedact(t *testing.T) {
 	}
 	if Redact("plain text") != "plain text" {
 		t.Error("plain text changed")
+	}
+}
+
+func TestCutKeepsRunesWhole(t *testing.T) {
+	s := "[" + strings.Repeat("Ф", 40) // 1 + 80 bytes: byte 64 is inside a letter
+	got := Cut(s, 64)
+	if !utf8.ValidString(got) || !strings.HasSuffix(got, "...") {
+		t.Fatalf("Cut = %q", got)
+	}
+	if Cut("short", 64) != "short" {
+		t.Fatal("short string changed")
+	}
+}
+
+func TestErrorValuesAreRedacted(t *testing.T) {
+	var buf bytes.Buffer
+	oldF := CurrentFormat()
+	SetOutput(&buf, FormatText)
+	t.Cleanup(func() { SetOutput(os.Stderr, oldF) })
+	err := &url.Error{Op: "Post", URL: "https://api.telegram.org/bot123:SECRETTOKEN/getMe", Err: errors.New("dial tcp: timeout")}
+	Error("Bot start failed", "err", err)
+	out := buf.String()
+	if strings.Contains(out, "SECRETTOKEN") || !strings.Contains(out, "api.telegram.org") || !strings.Contains(out, "timeout") {
+		t.Fatalf("error text not redacted: %s", out)
 	}
 }

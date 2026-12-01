@@ -42,7 +42,7 @@ func ServerErrors() gin.HandlerFunc {
 		args := []any{AttrSub, "web", "method", c.Request.Method, "path", c.Request.URL.Path,
 			"status", status, "dur", time.Since(start).Round(time.Millisecond), "client", PeerIP(c)}
 		if err := c.Errors.Last(); err != nil {
-			msg := strings.Join(strings.Fields(err.Error()), " ")
+			msg := Redact(strings.Join(strings.Fields(err.Error()), " "))
 			msg = Cut(msg, 200)
 			args = append(args, "err", msg)
 		}

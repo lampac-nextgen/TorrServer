@@ -7,15 +7,14 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"server/leakcheck"
 	"server/log"
+	"server/settings"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
-
-	"server/leakcheck"
-	"server/settings"
 )
 
 func TestSetupAuthMissingAndValidAccounts(t *testing.T) {
@@ -356,5 +355,16 @@ func TestFailedLoginIsLogged(t *testing.T) {
 	}
 	if strings.Contains(got[0], "hunter2") {
 		t.Errorf("the password is in the record: %s", got[0])
+	}
+}
+
+func TestBasicUserWithoutColonIsHidden(t *testing.T) {
+	h := "Basic " + base64.StdEncoding.EncodeToString([]byte("s3cretToken"))
+	if got := basicUser(h); got != "-" {
+		t.Fatalf("basicUser = %q", got)
+	}
+	h = "Basic " + base64.StdEncoding.EncodeToString([]byte("admin:pw"))
+	if got := basicUser(h); got != "admin" {
+		t.Fatalf("basicUser = %q", got)
 	}
 }

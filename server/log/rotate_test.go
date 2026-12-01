@@ -1,40 +1,11 @@
 package log
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
-	"unicode/utf8"
-
-	"github.com/gin-gonic/gin"
 )
 
-func TestCutKeepsRunesWhole(t *testing.T) {
-	s := "[" + strings.Repeat("Ф", 40) // 1 + 80 bytes: byte 64 is inside a letter
-	got := Cut(s, 64)
-	if !utf8.ValidString(got) || !strings.HasSuffix(got, "...") {
-		t.Fatalf("Cut = %q", got)
-	}
-	if Cut("short", 64) != "short" {
-		t.Fatal("short string changed")
-	}
-}
-
-func TestPeerIPIgnoresForwardedHeaders(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	c, _ := gin.CreateTestContext(httptest.NewRecorder())
-	c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
-	c.Request.RemoteAddr = "203.0.113.9:5555"
-	c.Request.Header.Set("X-Forwarded-For", "10.1.1.1")
-	if got := PeerIP(c); got != "203.0.113.9" {
-		t.Fatalf("PeerIP = %q", got)
-	}
-}
-
-// A reopen that fails once must not end logging: the next write tries again.
 func TestRotatorRecoversFromFailedReopen(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "a.log")
@@ -63,5 +34,30 @@ func TestRotatorRecoversFromFailedReopen(t *testing.T) {
 	}
 	if _, err := r.Write([]byte("back\n")); err != nil {
 		t.Fatalf("write after the path is usable again: %v", err)
+	}
+}
+
+func TestRotatorBacksOffAfterFailedRotation(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "a.log")
+	r, err := openRotator(path, 20, 2, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = r.Close() }()
+	// A directory where the archive must go makes the rename fail.
+	if err := os.Mkdir(path+".1", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(path+".1", "x"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 5; i++ {
+		if _, err := r.Write([]byte("0123456789abcdef\n")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if r.retryAt.IsZero() {
+		t.Fatal("failed rotation must set a retry delay")
 	}
 }

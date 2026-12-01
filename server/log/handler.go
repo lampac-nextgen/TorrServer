@@ -123,6 +123,13 @@ func (h *handler) Handle(_ context.Context, r slog.Record) error {
 		fields     []kv
 	)
 	add := func(k kv) {
+		// An error often repeats the URL it failed on (bot token, proxy password, a
+		// tracker key), so its text goes through the same redaction as library output.
+		if k.v.Kind() == slog.KindAny {
+			if err, ok := k.v.Any().(error); ok && err != nil {
+				k.v = slog.StringValue(Redact(err.Error()))
+			}
+		}
 		switch k.k {
 		case AttrSub:
 			sub = k.v.String()
