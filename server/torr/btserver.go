@@ -89,7 +89,9 @@ func (bt *BTServer) Connect() error {
 	return nil
 }
 
-// connect builds the client under bt.mu and returns its listen port.
+// connect builds the client under bt.mu and returns its listen port. configure still
+// writes its own records (listen address, public IP, proxy) under the lock, as it did
+// before the logger change; only the two records in Connect were moved out.
 func (bt *BTServer) connect() (int, error) {
 	bt.mu.Lock()
 	defer bt.mu.Unlock()
