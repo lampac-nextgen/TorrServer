@@ -47,18 +47,24 @@ A test that fails only in CI: download the `web-e2e-mock-artifacts` or `e2e-real
 
 ## What CI runs
 
-`.github/workflows/ci.yml`, on push and pull request to `master`. Jobs run in parallel:
+`.github/workflows/ci.yml`, on push and pull request to `master`. `Changes filter` runs first and decides which jobs start. A pull request skips an area it did not touch (Go, web, GoReleaser); a push to master runs everything. A skipped job counts as passing for branch protection.
 
 | Job | What it does |
 | --- | --- |
-| `Lint (Go)` | gofmt, goimports, golangci-lint |
-| `Race Tests & Coverage` | `go test -race`, the 70% coverage gate, memory and throughput benchmarks |
+| `Changes filter` | `dorny/paths-filter`; outputs `go`, `web`, `release`, `real` |
+| `Lint (Go)` | `golangci-lint fmt` (gofmt -s + goimports), `golangci-lint run`; version pinned in the workflow |
+| `Race Tests & Coverage` | `go test -race` and the 70% coverage gate |
+| `Benchmarks` | `make bench` and the history comparison; runs beside the race tests. The regression alert is advisory, a failed run is not |
 | `GoReleaser config` | validates both GoReleaser files |
 | `Web checks` | `yarn typecheck`, `yarn lint`, `yarn i18n:check` |
 | `Web unit tests` | `yarn test --coverage`, enforcing the coverage floor, table in the job summary |
-| `Web E2E (mocked) and build` | Playwright mock project, then a release-like `yarn build` |
-| `Web (typecheck lint test build)` | aggregate of the three web jobs above; one status that stands for the whole web UI, kept under its old name so an existing required-check rule keeps matching |
-| `E2E (real server)` | runs only when `web/src`, `web/e2e`, `web/playwright.config.ts`, `web/package.json`, `server/web`, `server/torr`, `server/settings`, the `Makefile` or the workflow change; `continue-on-error`, so it never blocks a merge |
-| `Build (linux amd64)` | snapshot build, runs after the required jobs pass |
+| `Web E2E (mocked)` | Playwright mock project |
+| `Web build` | the one release-like `yarn build`; uploads `web/build` as the `web-dist` artifact (1 day) |
+| `Web (typecheck lint test build)` | aggregate of the web jobs above; kept under its old name so an existing required-check rule keeps matching |
+| `Build (linux amd64)` | downloads `web-dist`, embeds it with `gen_web.go`, runs GoReleaser with `--skip=before`; does not wait for lint or tests |
+| `E2E (real server)` | downloads `web-dist`, builds the Go binaries with `make e2e-real-go`; runs only when the `real` filter matches; `continue-on-error`, not part of the gate |
+| `CI gate` | passes when every job above except `E2E (real server)` succeeded or was skipped. Make this the required check |
+
+`make e2e-real` still builds the web itself (`webgen-clean`); CI skips that half through `make e2e-real-go`.
 
 Benchmark swings past 200% are commented on the PR and do not fail CI: `-benchtime=200ms` on a shared runner moves that much.
