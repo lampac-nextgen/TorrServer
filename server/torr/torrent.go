@@ -276,7 +276,7 @@ func (t *Torrent) watch() {
 func (t *Torrent) progressEvent() {
 	if t.expired() {
 		if t.TorrentSpec != nil {
-			log.TLogln("Torrent close by timeout", t.TorrentSpec.InfoHash.HexString())
+			log.Info("Torrent closed by idle timeout", log.AttrSub, "torr", "hash", t.TorrentSpec.InfoHash.HexString())
 		}
 		t.bt.RemoveTorrent(t.Hash())
 		return

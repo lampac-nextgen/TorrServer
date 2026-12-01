@@ -6,8 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
-	"net"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -17,6 +15,7 @@ import (
 	"github.com/anacrolix/missinggo/v2/httptoo"
 	"github.com/anacrolix/torrent"
 
+	tlog "server/log"
 	mt "server/mimetype"
 	sets "server/settings"
 	"server/torr/state"
@@ -85,7 +84,8 @@ func (t *Torrent) Stream(fileID int, req *http.Request, resp http.ResponseWriter
 	// Check file size limit
 	if int64(sets.MaxSize) > 0 && file.Length() > int64(sets.MaxSize) {
 		err := fmt.Errorf("file size exceeded max allowed %d bytes", sets.MaxSize)
-		log.Printf("File %s size (%d) exceeded max allowed %d bytes", file.DisplayPath(), file.Length(), sets.MaxSize)
+		tlog.Warn("File exceeds the max stream size", tlog.AttrSub, "stream", "sid", streamID,
+			"file", file.DisplayPath(), "size", file.Length(), "max", sets.MaxSize)
 		http.Error(resp, err.Error(), http.StatusForbidden)
 		return err
 	}
@@ -103,16 +103,14 @@ func (t *Torrent) Stream(fileID int, req *http.Request, resp http.ResponseWriter
 	if sets.BTsets.ResponsiveMode {
 		reader.SetResponsive()
 	}
-	// Log connection
-	host, port, clerr := net.SplitHostPort(req.RemoteAddr)
-
-	if sets.BTsets.EnableDebug {
-		if clerr != nil {
-			log.Printf("[Stream:%d] Connect client (Active streams: %d)", streamID, atomic.LoadInt32(&activeStreams))
-		} else {
-			log.Printf("[Stream:%d] Connect client %s:%s (Active streams: %d)",
-				streamID, host, port, atomic.LoadInt32(&activeStreams))
-		}
+	// The debug records below cost nothing at info: the logger, the counting
+	// writer and the arguments exist only when debug is on.
+	var dl *tlog.Logger
+	if tlog.Enabled(tlog.LevelDebug) {
+		dl = tlog.With(tlog.AttrSub, "stream", "sid", streamID, "hash", t.Hash().HexString(), "file", fileID)
+		remote := req.RemoteAddr
+		dl.Debug("Connect client", "remote", remote, "path", file.Path(), "range", req.Header.Get("Range"),
+			"active", atomic.LoadInt32(&activeStreams), "readers", t.cacheReaders())
 	}
 
 	// Mark as viewed. An existing entry is left alone: rewriting it with its own
@@ -181,17 +179,65 @@ func (t *Torrent) Stream(fileID int, req *http.Request, resp http.ResponseWriter
 	// blocked piece wait ends when the client (ffprobe included) hangs up,
 	// and the deferred CloseReader runs.
 	body := newBufferedStreamReader(bindStreamReadContext(req.Context(), reader), streamBufSize)
-	ServeStreamContent(resp, req, file.Path(), time.Unix(t.Timestamp, 0), body)
+	// The counting wrapper exists only with debug on: the normal path writes straight to resp.
+	var dw *streamDebugWriter
+	out := resp
+	if dl != nil {
+		dw = &streamDebugWriter{ResponseWriter: resp, start: time.Now()}
+		out = dw
+	}
+	ServeStreamContent(out, req, file.Path(), time.Unix(t.Timestamp, 0), body)
 	body.release()
 
-	if sets.BTsets.EnableDebug {
-		if clerr != nil {
-			log.Printf("[Stream:%d] Disconnect client", streamID)
-		} else {
-			log.Printf("[Stream:%d] Disconnect client %s:%s", streamID, host, port)
-		}
+	if dl != nil {
+		dl.Debug("Disconnect client", "status", dw.status, "sent", dw.sent, "first_byte", dw.firstByte(),
+			"dur", time.Since(dw.start).Round(time.Millisecond), "ctx_err", req.Context().Err(),
+			"readers", t.cacheReaders())
 	}
 	return nil
+}
+
+// streamDebugWriter counts what one response sends. Used only at debug level.
+type streamDebugWriter struct {
+	http.ResponseWriter
+	start  time.Time
+	first  time.Duration
+	status int
+	sent   int64
+}
+
+func (w *streamDebugWriter) WriteHeader(code int) {
+	if w.status == 0 {
+		w.status = code
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *streamDebugWriter) Write(b []byte) (int, error) {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	n, err := w.ResponseWriter.Write(b)
+	if n > 0 {
+		if w.sent == 0 {
+			w.first = time.Since(w.start)
+		}
+		w.sent += int64(n)
+	}
+	return n, err
+}
+
+// firstByte is the wait before the first body byte, or "none" when nothing was sent.
+func (w *streamDebugWriter) firstByte() string {
+	if w.sent == 0 {
+		return "none"
+	}
+	return w.first.Round(time.Millisecond).String()
+}
+
+// cacheReaders is the number of readers on the torrent cache, 0 after a drop.
+func (t *Torrent) cacheReaders() int {
+	return t.GetCache().Readers()
 }
 
 // streamCopySize is the scratch buffer for one HTTP body copy. 64KiB keeps

@@ -377,7 +377,7 @@ func setLoadedTrackers(gen uint64, trackers []string, logMsg string) {
 	loadedTrackers = append([]string(nil), trackers...)
 	trackersMu.Unlock()
 	if logMsg != "" {
-		log.TLogln(logMsg)
+		log.Info(logMsg, log.AttrSub, "trackers")
 	}
 }
 
@@ -431,7 +431,7 @@ func fetchTrackersFromURLs(ctx context.Context, gen uint64, urls []string, local
 		if ctx.Err() != nil || errors.Is(err, context.Canceled) {
 			return nil, "", 0, err
 		}
-		log.TLogln("trackerslist fetch failed (" + listURL + "): " + err.Error())
+		log.Warn("Trackers list fetch failed", log.AttrSub, "trackers", "url", listURL, "err", err)
 		errs = append(errs, listURL+": "+err.Error())
 	}
 	return nil, "", 0, fmt.Errorf("all URLs failed: %s", strings.Join(errs, "; "))
@@ -490,14 +490,14 @@ func refreshTrackers() {
 	merged, usedURL, remoteCount, err := fetchTrackersFromURLs(ctx, gen, urls, local)
 	if err != nil {
 		if ctx.Err() == nil && !errors.Is(err, context.Canceled) {
-			log.TLogln("trackerslist refresh failed:", err.Error())
+			log.Warn("Trackers list refresh failed", log.AttrSub, "trackers", "err", err)
 		}
 		return
 	}
 	if !updateLoadedTrackersIfCurrent(gen, merged) {
 		return
 	}
-	log.TLogln(fmt.Sprintf("trackerslist refreshed from %s: %d remote + %d local", usedURL, remoteCount, len(merged)-remoteCount))
+	log.Info("Trackers list refreshed", log.AttrSub, "trackers", "url", usedURL, "remote", remoteCount, "local", len(merged)-remoteCount)
 }
 
 func updateLoadedTrackersIfCurrent(gen uint64, trackers []string) bool {

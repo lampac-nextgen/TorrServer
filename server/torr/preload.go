@@ -116,7 +116,7 @@ func (t *Torrent) Preload(index int, size int64) {
 					st.ActivePeers, " / ",
 					st.TotalPeers, " [ Seeds: ",
 					st.ConnectedSeeders, " ]")
-				log.TLogln("Preload:", statStr)
+				log.Debug("Preload progress", log.AttrSub, "preload", "status", statStr)
 				t.AddExpiredTime(timeout)
 			case <-stopChan:
 				return
@@ -138,7 +138,7 @@ func (t *Torrent) Preload(index int, size int64) {
 	t.muTorrent.Unlock()
 
 	if isClosed {
-		log.TLogln("End preload: torrent closed")
+		log.Debug("Preload ended: torrent closed", log.AttrSub, "preload")
 		return
 	}
 
@@ -150,7 +150,7 @@ func (t *Torrent) Preload(index int, size int64) {
 
 	readerStart := file.NewReader()
 	if readerStart == nil {
-		log.TLogln("End preload: null reader")
+		log.Debug("Preload ended: no reader", log.AttrSub, "preload")
 		return
 	}
 	defer func() { _ = readerStart.Close() }()
@@ -183,7 +183,7 @@ func (t *Torrent) Preload(index int, size int64) {
 
 			readerEnd := file.NewReader()
 			if readerEnd == nil {
-				log.TLogln("Err preload: null reader")
+				log.Warn("Preload of the end range has no reader", log.AttrSub, "preload")
 				preloadErr = fmt.Errorf("null reader for end range")
 				return
 			}
@@ -195,7 +195,7 @@ func (t *Torrent) Preload(index int, size int64) {
 
 			_, err := readerEnd.Seek(from, io.SeekStart)
 			if err != nil {
-				log.TLogln("Err preload seek:", err)
+				log.Warn("Preload seek failed", log.AttrSub, "preload", "err", err)
 				preloadErr = err
 				return
 			}
@@ -218,7 +218,7 @@ func (t *Torrent) Preload(index int, size int64) {
 				endRead.Store(offset - from)
 				if n == 0 || err != nil {
 					if err != nil && err != io.EOF {
-						log.TLogln("Err preload read:", err)
+						log.Warn("Preload read failed", log.AttrSub, "preload", "err", err)
 						preloadErr = err
 					}
 					break
@@ -255,7 +255,7 @@ func (t *Torrent) Preload(index int, size int64) {
 		t.muTorrent.Unlock()
 
 		if !shouldContinue {
-			log.TLogln("Preload cancelled")
+			log.Debug("Preload cancelled", log.AttrSub, "preload")
 			break
 		}
 
@@ -279,7 +279,7 @@ func (t *Torrent) Preload(index int, size int64) {
 		}
 		if n == 0 || err != nil {
 			if err != nil && err != io.EOF {
-				log.TLogln("Error preload:", err)
+				log.Warn("Preload read failed", log.AttrSub, "preload", "err", err)
 			}
 			break
 		}
@@ -293,7 +293,7 @@ func (t *Torrent) Preload(index int, size int64) {
 
 	// Check if end range preload failed
 	if preloadErr != nil {
-		log.TLogln("End range preload failed:", preloadErr)
+		log.Warn("Preload of the end range failed", log.AttrSub, "preload", "err", preloadErr)
 	}
 
 	// Final log
@@ -307,10 +307,8 @@ func (t *Torrent) Preload(index int, size int64) {
 
 	if finalStat == state.TorrentPreload {
 		st := torrent.Stats()
-		log.TLogln("End preload:", file.Torrent().InfoHash().HexString(),
-			"Peers:", st.ActivePeers, "/",
-			st.TotalPeers, "[ Seeds:",
-			st.ConnectedSeeders, "]")
+		log.Info("Preload finished", log.AttrSub, "preload", "hash", file.Torrent().InfoHash().HexString(),
+			"peers", st.ActivePeers, "total_peers", st.TotalPeers, "seeds", st.ConnectedSeeders)
 	}
 }
 

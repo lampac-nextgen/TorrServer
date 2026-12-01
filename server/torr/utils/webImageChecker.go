@@ -35,7 +35,7 @@ func CheckImgUrl(link string) (ok, verified bool) {
 
 	req, err := http.NewRequestWithContext(ctx, "GET", link, nil)
 	if err != nil {
-		log.TLogln("Error create request for image:", err)
+		log.Warn("Image check: request failed", log.AttrSub, "image", "err", err)
 		return false, false
 	}
 	// Some image hosts (fastpic.org) answer 404 to the default "Go-http-client" agent
@@ -43,7 +43,7 @@ func CheckImgUrl(link string) (ok, verified bool) {
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		log.TLogln("Error check image:", err)
+		log.Warn("Image check failed", log.AttrSub, "image", "err", err)
 		return true, false
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -56,7 +56,7 @@ func CheckImgUrl(link string) (ok, verified bool) {
 		_, _, err = image.Decode(limitedReader)
 	}
 	if err != nil {
-		log.TLogln("Error decode image:", err)
+		log.Warn("Image decode failed", log.AttrSub, "image", "err", err)
 		if ctx.Err() != nil {
 			return true, false
 		}

@@ -167,6 +167,10 @@ func SyncDebug(on bool) {
 	}
 }
 
+// SetOutput sends records to w in format f. Init does this with the log file;
+// tests and embedded hosts use it to capture or redirect output.
+func SetOutput(w io.Writer, f Format) { core.configure(w, f) }
+
 // SetLevel changes the level at run time.
 func SetLevel(l slog.Level) { core.level.Set(l) }
 

@@ -52,7 +52,7 @@ func LoadTorrent(tor *Torrent) *Torrent {
 func AddTorrent(spec *torrent.TorrentSpec, title, poster string, data string, category string) (*Torrent, error) {
 	torr, err := NewTorrent(spec, bts)
 	if err != nil {
-		log.TLogln("error add torrent:", err)
+		log.Error("Add torrent failed", log.AttrSub, "torr", "err", err)
 		return nil, err
 	}
 
@@ -99,7 +99,7 @@ func AddTorrent(spec *torrent.TorrentSpec, title, poster string, data string, ca
 }
 
 func SaveTorrentToDB(torr *Torrent) {
-	log.TLogln("save to db:", torr.Hash())
+	log.Debug("Save torrent to DB", log.AttrSub, "torr", "hash", torr.Hash())
 	AddTorrentDB(torr)
 }
 
@@ -110,7 +110,7 @@ func SaveTorrentToDB(torr *Torrent) {
 func parseHash(hashHex string) (metainfo.Hash, bool) {
 	var hash metainfo.Hash
 	if err := hash.FromHexString(hashHex); err != nil {
-		log.TLogln("bad torrent hash", fmt.Sprintf("%.64q:", hashHex), err)
+		log.Warn("Bad torrent hash", log.AttrSub, "torr", "hash", fmt.Sprintf("%.64q", hashHex), "err", err)
 		return hash, false
 	}
 	return hash, true
@@ -144,7 +144,7 @@ func GetTorrent(hashHex string) *Torrent {
 		reloads.Add(1)
 		go func() {
 			defer reloads.Done()
-			log.TLogln("New torrent", tor.Hash())
+			log.Info("Loading torrent from DB", log.AttrSub, "torr", "hash", tor.Hash())
 			tr, _ := NewTorrent(tor.TorrentSpec, bts)
 			if tr != nil {
 				tr.muTorrent.Lock()
@@ -212,7 +212,7 @@ func SetTorrent(hashHex, title, poster, category string, data string) *Torrent {
 
 func RemTorrent(hashHex string) {
 	if sets.ReadOnly {
-		log.TLogln("API RemTorrent: Read-only DB mode!", hashHex)
+		log.Warn("Remove torrent refused: read-only DB mode", log.AttrSub, "torr", "hash", hashHex)
 		return
 	}
 	hash, ok := parseHash(hashHex)
@@ -240,16 +240,16 @@ func RemTorrent(hashHex string) {
 		select {
 		case <-closedChan:
 			// The library has confirmed the closure
-			log.TLogln("Torrent closed by library:", hashHex)
+			log.Debug("Torrent closed by the library", log.AttrSub, "torr", "hash", hashHex)
 		case <-time.After(5 * time.Second):
-			log.TLogln("Warning: timeout waiting for torrent close:", hashHex)
+			log.Warn("Timed out waiting for the torrent to close", log.AttrSub, "torr", "hash", hashHex)
 		}
 
 		// Now we can safely delete the files from the disk
 		if sets.BTsets.UseDisk && hashHex != "" && hashHex != "/" {
 			name := filepath.Join(sets.BTsets.TorrentsSavePath, hashHex)
 			if _, err := os.Stat(name); err == nil {
-				log.TLogln("Removing cache files for:", hashHex)
+				log.Info("Removing cache files", log.AttrSub, "torr", "hash", hashHex)
 				_ = os.RemoveAll(name)
 			}
 		}
@@ -310,20 +310,20 @@ func DropTorrent(hashHex string) {
 
 func SetSettings(set *sets.BTSets) {
 	if sets.ReadOnly {
-		log.TLogln("API SetSettings: Read-only DB mode!")
+		log.Warn("Set settings refused: read-only DB mode", log.AttrSub, "torr")
 		return
 	}
 	sets.SetBTSets(set)
 	utils.InvalidateTrackersCache()
-	log.TLogln("drop all torrents")
+	log.Info("Applying settings: dropping all torrents", log.AttrSub, "torr")
 	dropAllTorrent()
 	time.Sleep(time.Second * 1)
-	log.TLogln("disconect")
+	log.Debug("Applying settings: disconnecting the client", log.AttrSub, "torr")
 	bts.Disconnect()
-	log.TLogln("connect")
+	log.Debug("Applying settings: connecting the client", log.AttrSub, "torr")
 	reconnect()
 	time.Sleep(time.Second * 1)
-	log.TLogln("end set settings")
+	log.Info("Settings applied", log.AttrSub, "torr")
 }
 
 // reconnect retries Connect after Disconnect. The uTP socket of the closed client
@@ -331,39 +331,39 @@ func SetSettings(set *sets.BTSets) {
 // PeersListenPort is busy: "listen udp4 :port: bind: address already in use".
 // A failed Connect would leave bts.client nil until restart.
 func reconnect() {
-	log.TLogln("Client config:", sets.BTsets)
+	log.Debug("Client config", log.AttrSub, "torr", "sets", sets.BTsets)
 	var err error
 	for i := 0; i < 30; i++ {
 		if err = bts.Connect(); err == nil {
 			if i > 0 {
-				log.TLogln("connect ok, attempt", i+1)
+				log.Info("Reconnected", log.AttrSub, "torr", "attempt", i+1)
 			}
 			return
 		}
 		if i == 0 {
-			log.TLogln("connect error, retrying:", err)
+			log.Warn("Connect failed, retrying", log.AttrSub, "torr", "err", err)
 		}
 		time.Sleep(time.Second)
 	}
-	log.TLogln("connect failed:", err)
+	log.Error("Connect failed", log.AttrSub, "torr", "err", err)
 }
 
 func SetDefSettings() {
 	if sets.ReadOnly {
-		log.TLogln("API SetDefSettings: Read-only DB mode!")
+		log.Warn("Reset settings refused: read-only DB mode", log.AttrSub, "torr")
 		return
 	}
 	sets.SetDefaultConfig()
 	utils.InvalidateTrackersCache()
-	log.TLogln("drop all torrents")
+	log.Info("Applying settings: dropping all torrents", log.AttrSub, "torr")
 	dropAllTorrent()
 	time.Sleep(time.Second * 1)
-	log.TLogln("disconect")
+	log.Debug("Applying settings: disconnecting the client", log.AttrSub, "torr")
 	bts.Disconnect()
-	log.TLogln("connect")
+	log.Debug("Applying settings: connecting the client", log.AttrSub, "torr")
 	reconnect()
 	time.Sleep(time.Second * 1)
-	log.TLogln("end set default settings")
+	log.Info("Default settings applied", log.AttrSub, "torr")
 }
 
 func dropAllTorrent() {
@@ -375,7 +375,7 @@ func dropAllTorrent() {
 
 func Shutdown() {
 	if sets.Embedded {
-		log.TLogln("Received shutdown (embedded)")
+		log.Info("Shutdown requested (embedded)", log.AttrSub, "server")
 		if sets.EmbeddedStop != nil {
 			sets.EmbeddedStop()
 		}
@@ -383,7 +383,7 @@ func Shutdown() {
 	}
 	bts.Disconnect()
 	sets.CloseDB()
-	log.TLogln("Received shutdown. Quit")
+	log.Info("Shutdown requested, exiting", log.AttrSub, "server")
 	os.Exit(0)
 }
 
