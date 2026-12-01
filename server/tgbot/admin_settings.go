@@ -399,10 +399,6 @@ func settingsCallback(c tele.Context, action string) error {
 		sets.EnableLPD = !sets.EnableLPD
 	case "lpdv6":
 		sets.LPDIPv6 = !sets.LPDIPv6
-	case "storejson":
-		sets.StoreSettingsInJson = !sets.StoreSettingsInJson
-	case "viewedjson":
-		sets.StoreViewedInJson = !sets.StoreViewedInJson
 	case "torznab_clear":
 		if settings.ReadOnly {
 			return c.Respond(&tele.CallbackResponse{Text: tr(uid, "settings_readonly")})

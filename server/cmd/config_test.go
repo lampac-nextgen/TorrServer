@@ -136,3 +136,20 @@ func TestConfigFileRelativePathsFollowDataDir(t *testing.T) {
 		t.Fatalf("paths: %q %q %q", a.LogPath, a.TorrentsDir, a.SslCert)
 	}
 }
+
+func TestDumpConfigLeavesOutSecrets(t *testing.T) {
+	a, err := parseWithFile(t, "", "--tgtoken", "123:SECRET", "--proxyurl", "socks5://u:pw@h:1", "-p", "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := dumpConfig(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out, "SECRET") || strings.Contains(out, "pw@") {
+		t.Fatalf("secret in dump:\n%s", out)
+	}
+	if !strings.Contains(out, "# tgtoken is set but not dumped") || !strings.Contains(out, "port") {
+		t.Fatalf("dump:\n%s", out)
+	}
+}

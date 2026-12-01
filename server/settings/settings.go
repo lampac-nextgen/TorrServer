@@ -64,19 +64,21 @@ const (
 )
 
 var (
-	tdb      TorrServerDB
-	Path     string
-	IPs      []string
-	Port     string
-	Ssl      bool
-	SslPort  string
-	ReadOnly bool
-	HttpAuth bool
-	SearchWA bool
-	PubIPv4  string
-	PubIPv6  string
-	TorAddr  string
-	MaxSize  int64
+	tdb TorrServerDB
+	// settingsClosed is true between CloseDB and the next InitSets.
+	settingsClosed bool
+	Path           string
+	IPs            []string
+	Port           string
+	Ssl            bool
+	SslPort        string
+	ReadOnly       bool
+	HttpAuth       bool
+	SearchWA       bool
+	PubIPv4        string
+	PubIPv6        string
+	TorAddr        string
+	MaxSize        int64
 	// Embedded is true when TorrServer runs in-process (iOS XCFramework).
 	// Failures must return errors instead of os.Exit so the host app stays alive.
 	Embedded bool
@@ -85,6 +87,7 @@ var (
 )
 
 func InitSets(readOnly, searchWA bool) error {
+	settingsClosed = false
 	ReadOnly = readOnly
 	SearchWA = searchWA
 
@@ -334,13 +337,17 @@ func safeMigrateAll(source, target TorrServerDB, xpath, targetName string, clear
 func setupDatabaseRouting(dbs dbSet, settingsKind, viewedKind string) {
 	dbRouter := NewXPathDBRouter()
 
-	for xpath, db := range map[string]TorrServerDB{
-		"Settings": dbs.pick(settingsKind),
-		"Viewed":   dbs.pick(viewedKind),
-		"Torrents": dbs.bbolt,
+	// In this order: the first database becomes the router's default.
+	for _, r := range []struct {
+		xpath string
+		db    TorrServerDB
+	}{
+		{"Settings", dbs.pick(settingsKind)},
+		{"Viewed", dbs.pick(viewedKind)},
+		{"Torrents", dbs.bbolt},
 	} {
-		if err := dbRouter.RegisterRoute(db, xpath); err != nil {
-			log.Error("Route register failed", log.AttrSub, "settings", "bucket", xpath, "err", err)
+		if err := dbRouter.RegisterRoute(r.db, r.xpath); err != nil {
+			log.Error("Route register failed", log.AttrSub, "settings", "bucket", r.xpath, "err", err)
 		}
 	}
 	tdb = NewDBReadCache(dbRouter)
@@ -451,15 +458,23 @@ func SetStoragePreferences(prefs map[string]interface{}) error {
 		log.Debug("SetStoragePreferences received", log.AttrSub, "settings", "prefs", prefs)
 	}
 
+	settingsPref, _ := prefs["settings"].(string)
+	viewedPref, _ := prefs["viewed"].(string)
+	for _, p := range []string{settingsPref, viewedPref} {
+		if p != "" && !validStorage(p) {
+			return fmt.Errorf("unknown storage %q", p)
+		}
+	}
+
 	// Apply changes
-	if pref, ok := prefs["settings"].(string); ok && pref != "" && BTsets.SettingsKind() != storageKind(pref, false) {
-		if err := SwitchSettingsStorage(storageKind(pref, false)); err != nil {
+	if settingsPref != "" && BTsets.SettingsKind() != settingsPref {
+		if err := SwitchSettingsStorage(settingsPref); err != nil {
 			return fmt.Errorf("failed to switch settings storage: %w", err)
 		}
 	}
 
-	if pref, ok := prefs["viewed"].(string); ok && pref != "" && BTsets.ViewedKind() != storageKind(pref, false) {
-		if err := SwitchViewedStorage(storageKind(pref, false)); err != nil {
+	if viewedPref != "" && BTsets.ViewedKind() != viewedPref {
+		if err := SwitchViewedStorage(viewedPref); err != nil {
 			return fmt.Errorf("failed to switch viewed storage: %w", err)
 		}
 	}
@@ -472,6 +487,7 @@ func SetStoragePreferences(prefs map[string]interface{}) error {
 var OnTorrentsChanged = func() {}
 
 func CloseDB() {
+	settingsClosed = true
 	if tdb != nil {
 		tdb.CloseDB()
 		tdb = nil

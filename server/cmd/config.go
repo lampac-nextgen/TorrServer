@@ -68,7 +68,13 @@ func dumpConfig(a args) (string, error) {
 		return "", err
 	}
 	set := items[:0]
+	var secret []string
 	for _, it := range items {
+		// Not dumped: the file is shared and pasted around
+		if k, _ := it.Key.(string); (k == "tgtoken" || k == "proxyurl") && it.Value != "" {
+			secret = append(secret, k)
+			continue
+		}
 		switch v := it.Value.(type) {
 		case string:
 			if v == "" {
@@ -96,5 +102,8 @@ func dumpConfig(a args) (string, error) {
 		set = append(set, it)
 	}
 	out, err := yaml.Marshal(set)
+	for _, k := range secret {
+		out = append(out, "# "+k+" is set but not dumped: add it by hand\n"...)
+	}
 	return string(out), err
 }

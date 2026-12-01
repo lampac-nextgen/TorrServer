@@ -28,12 +28,47 @@ func SettingsDB() TorrServerDB {
 	if tdb != nil {
 		return tdb
 	}
+	if settingsClosed {
+		return nil
+	}
 	return NewJsonDB()
+}
+
+// settingsFileError reports a settings file that does not parse. The routed store
+// answers "no entry" for it, which must not be taken as an empty WAF config.
+func settingsFileError() error {
+	if BTsets == nil {
+		return nil
+	}
+	var db TorrServerDB
+	switch BTsets.SettingsKind() {
+	case StorageYAML:
+		db = NewYamlDB()
+	case StorageJSON:
+		db = NewJsonDB()
+	default:
+		return nil
+	}
+	f, ok := db.(*JsonDB)
+	if !ok {
+		return nil
+	}
+	filename, err := f.xPathToFilename(wafXPath)
+	if err != nil {
+		return err
+	}
+	f.lock(filename)
+	defer f.unlock(filename)
+	_, err = f.readJsonFileAsMap(filename)
+	return err
 }
 
 // GetWAFConfig reads the waf entry of the settings store.
 func GetWAFConfig() (WAFConfig, bool, error) {
 	if tdb != nil {
+		if err := settingsFileError(); err != nil {
+			return WAFConfig{}, false, err
+		}
 		raw := tdb.Get(wafXPath, wafConfigKey)
 		if raw == nil {
 			return normalizeWAFConfig(WAFConfig{}), false, nil
@@ -82,6 +117,9 @@ func SetWAFConfig(cfg WAFConfig) error {
 		return errors.New("read-only mode")
 	}
 	if tdb != nil {
+		if err := settingsFileError(); err != nil {
+			return err
+		}
 		data, err := json.Marshal(normalizeWAFConfig(cfg))
 		if err != nil {
 			return err

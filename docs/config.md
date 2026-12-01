@@ -9,7 +9,7 @@ Besides flags, TorrServer reads startup options from a YAML file. It is optional
 - A flag can not switch off an option the file turned on (there is no `--no-ssl`): edit the file.
 - The server only reads this file. The settings you change in the UI are stored elsewhere (see below).
 
-Full examples with every option: [config.example.yaml](examples/config.example.yaml) and [settings.example.yaml](examples/settings.example.yaml). Generate a config from flags: `torrserver -p 7777 --httpauth -d /opt/ts --dump-config > /opt/ts/config.yaml`. The dump has the options that are set, and nothing for `--path` and `--config`.
+Full examples with every option: [config.example.yaml](examples/config.example.yaml) and [settings.example.yaml](examples/settings.example.yaml). Generate a config from flags: `torrserver -p 7777 --httpauth -d /opt/ts --dump-config > /opt/ts/config.yaml`. The dump has the options that are set, and nothing for `--path` and `--config`. `tgtoken` and `proxyurl` are left out (a comment says so): add them by hand.
 
 ```yaml
 port: "8090"

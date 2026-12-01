@@ -141,3 +141,63 @@ func TestFreshInstallUsesYamlAndSurvivesRestart(t *testing.T) {
 		t.Fatalf("after restart: kind=%s conns=%d", BTsets.SettingsKind(), BTsets.ConnectionsLimit)
 	}
 }
+
+func TestSetStoragePreferencesRejectsUnknownName(t *testing.T) {
+	initStorageTest(t)
+	before := BTsets.SettingsKind()
+	if err := SetStoragePreferences(map[string]interface{}{"settings": "xyz"}); err == nil {
+		t.Fatal("unknown storage accepted")
+	}
+	if BTsets.SettingsKind() != before {
+		t.Fatalf("kind changed to %s", BTsets.SettingsKind())
+	}
+}
+
+// A client that only knows the old flag still switches the preference through /settings.
+func TestSetBTSetsHonoursOldStorageFlag(t *testing.T) {
+	initStorageTest(t)
+	next := *BTsets
+	next.SettingsStorage = ""
+	next.StoreSettingsInJson = true
+	SetBTSets(&next)
+	if BTsets.SettingsKind() != StorageJSON {
+		t.Fatalf("kind = %s, want json", BTsets.SettingsKind())
+	}
+	// an unaware client that leaves the flag as it is keeps the named backend
+	next2 := *BTsets
+	next2.SettingsStorage = ""
+	SetBTSets(&next2)
+	if BTsets.SettingsKind() != StorageJSON {
+		t.Fatalf("kind = %s after a neutral post", BTsets.SettingsKind())
+	}
+}
+
+func TestSettingsDBAfterClose(t *testing.T) {
+	initStorageTest(t)
+	if SettingsDB() == nil {
+		t.Fatal("no store while open")
+	}
+	CloseDB()
+	if SettingsDB() != nil {
+		t.Fatal("store handed out after CloseDB")
+	}
+}
+
+func TestWAFConfigRefusesDamagedSettingsFile(t *testing.T) {
+	initStorageTest(t)
+	if err := SetWAFConfig(WAFConfig{Whitelist: []string{"1.1.1.1"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(Path, "settings.yaml"), []byte("BitTorr: [unclosed\n"), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := GetWAFConfig(); err == nil {
+		t.Fatal("damaged settings.yaml read as no WAF config")
+	}
+	if err := SetWAFConfig(WAFConfig{}); err == nil {
+		t.Fatal("write over a damaged settings.yaml")
+	}
+	if _, err := os.Stat(filepath.Join(Path, "settings.yaml.bad")); err == nil {
+		t.Fatal("damaged file was moved aside")
+	}
+}

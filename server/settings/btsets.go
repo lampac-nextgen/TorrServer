@@ -174,13 +174,20 @@ func SetBTSets(sets *BTSets) {
 	if ReadOnly || sets == nil {
 		return
 	}
-	// A client that never heard of the storage names sends them empty: keep ours.
+	// A client that never heard of the storage names sends them empty. It keeps ours,
+	// unless its old flag asks for another backend (json, or not json).
 	if BTsets != nil {
 		if sets.SettingsStorage == "" {
-			sets.SettingsStorage = BTsets.SettingsStorage
+			sets.SettingsStorage = BTsets.SettingsKind()
+			if sets.StoreSettingsInJson != (sets.SettingsStorage == StorageJSON) {
+				sets.SettingsStorage = storageKind("", sets.StoreSettingsInJson)
+			}
 		}
 		if sets.ViewedStorage == "" {
-			sets.ViewedStorage = BTsets.ViewedStorage
+			sets.ViewedStorage = BTsets.ViewedKind()
+			if sets.StoreViewedInJson != (sets.ViewedStorage == StorageJSON) {
+				sets.ViewedStorage = storageKind("", sets.StoreViewedInJson)
+			}
 		}
 	}
 	// failsafe checks (use defaults)
