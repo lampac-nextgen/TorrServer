@@ -84,7 +84,7 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "revision": "309432780e6787fb85db09f65df99d3a"
   }, {
     "url": "index.html",
-    "revision": "88f534c778730d9993c32041be06ebbb"
+    "revision": "d340e0b9f6934fa9459ec27209f93f21"
   }, {
     "url": "icon.png",
     "revision": "4a7a2fa5a2a3c9bbfde8e92aaeab2cf4"
@@ -119,43 +119,46 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "static/workbox-window.prod.es5-Bd17z0YL.js",
     "revision": null
   }, {
-    "url": "static/vendor-BwLopazL.js",
+    "url": "static/vendor-CNjfRVG2.js",
     "revision": null
   }, {
-    "url": "static/useTranslation-C5lCEA1Q.js",
+    "url": "static/useTranslation-C1cd4cvw.js",
     "revision": null
   }, {
-    "url": "static/useTorrentDetail-PCtXJLYG.js",
+    "url": "static/useTorrentDetail-CrhQ3Rqs.js",
     "revision": null
   }, {
-    "url": "static/useThemePreference-tn3pNyGa.js",
+    "url": "static/useThemePreference-tSc6sMnt.js",
     "revision": null
   }, {
-    "url": "static/useLocalPref-yl7L2X59.js",
+    "url": "static/useLocalPref-Csh-QMeO.js",
     "revision": null
   }, {
-    "url": "static/useDialogFullScreen-Dh0VVFEd.js",
+    "url": "static/useDialogFullScreen-Cem788Pq.js",
     "revision": null
   }, {
     "url": "static/torrsLink-CrcAIGZk.js",
     "revision": null
   }, {
-    "url": "static/torrents-DwVCRCJ3.js",
+    "url": "static/torrents-BjWuonpe.js",
     "revision": null
   }, {
-    "url": "static/torrentHelpers-KyPptM4w.js",
+    "url": "static/torrentHelpers-DD2dG9y_.js",
     "revision": null
   }, {
     "url": "static/states-C1wEik_A.js",
     "revision": null
   }, {
-    "url": "static/settings-C4U_RQ-i.js",
+    "url": "static/settings-DfAssbXf.js",
     "revision": null
   }, {
-    "url": "static/runtime-Df9bFpWh.js",
+    "url": "static/runtime-B6hM2lKZ.js",
     "revision": null
   }, {
-    "url": "static/rolldown-runtime-CNOWq4Kh.js",
+    "url": "static/rolldown-runtime-CGguqr29.js",
+    "revision": null
+  }, {
+    "url": "static/refresh-cw-J9h5cRMD.js",
     "revision": null
   }, {
     "url": "static/publicUrl-C53js1nF.js",
@@ -164,118 +167,124 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "static/pollInterval-DDhtkZBE.js",
     "revision": null
   }, {
-    "url": "static/parse-torrent-title-Dg2_fbqy.js",
+    "url": "static/parse-torrent-title-CldhQnwg.js",
     "revision": null
   }, {
-    "url": "static/maximize-2-BtR9_LSJ.js",
+    "url": "static/maximize-2-qrRG25jO.js",
     "revision": null
   }, {
     "url": "static/localPrefs-C6BvauQz.js",
     "revision": null
   }, {
-    "url": "static/index-Y9fHkUNi.js",
+    "url": "static/index-J2JhbC6b.js",
     "revision": null
   }, {
-    "url": "static/index-FMTKMZGF.css",
+    "url": "static/index-CCiEq239.css",
     "revision": null
   }, {
-    "url": "static/hosts-CEyv4OUe.js",
+    "url": "static/hosts-DAwG383U.js",
     "revision": null
   }, {
-    "url": "static/hls-CJWfdge_.js",
+    "url": "static/hls-3iQDLIyC.js",
     "revision": null
   }, {
-    "url": "static/heroui-CcMZDSdM.js",
+    "url": "static/heroui-DyIFpv7F.js",
     "revision": null
   }, {
-    "url": "static/heart-wstld3zt.js",
+    "url": "static/heart-C1PJcaLt.js",
     "revision": null
   }, {
-    "url": "static/gauge-BrPUDKl8.js",
+    "url": "static/gauge-DI6XXOKl.js",
     "revision": null
   }, {
-    "url": "static/film-DYhp5iIX.js",
+    "url": "static/film-DYVhjfDA.js",
     "revision": null
   }, {
-    "url": "static/createLucideIcon-nX1vUKVM.js",
+    "url": "static/download-BKgQ_-jh.js",
     "revision": null
   }, {
-    "url": "static/clapperboard-BueXTHeM.js",
+    "url": "static/createLucideIcon-BryXy6Rx.js",
     "revision": null
   }, {
-    "url": "static/circle-exclamation-point-DqcyTrSD.js",
+    "url": "static/clapperboard-Dxkx3Z-G.js",
     "revision": null
   }, {
-    "url": "static/authCredentials-_rgQpZjt.js",
+    "url": "static/circle-exclamation-point-Djms9jB1.js",
     "revision": null
   }, {
-    "url": "static/VideoPlayer-CbhDedgu.js",
+    "url": "static/authCredentials-CwzgbLMT.js",
     "revision": null
   }, {
-    "url": "static/UnsafeButton-DI4rg4cK.js",
+    "url": "static/VideoPlayer-DRUakg73.js",
     "revision": null
   }, {
-    "url": "static/SettingsDialog-BEQAaCat.js",
+    "url": "static/UnsafeButton-CweZH9P8.js",
     "revision": null
   }, {
-    "url": "static/ServerStatusDialog-DU8NuJ8h.js",
+    "url": "static/SettingsDialog-4Z2eixky.js",
     "revision": null
   }, {
-    "url": "static/SearchDialog-BCItGTIl.js",
+    "url": "static/ServerStatusDialog-DiAm7_oT.js",
     "revision": null
   }, {
-    "url": "static/RemoveAllDialog-CcCpTljM.js",
+    "url": "static/SearchDialog-DEozX10j.js",
     "revision": null
   }, {
-    "url": "static/PosterPicker-C2PToxa_.js",
+    "url": "static/RemoveAllDialog-CYSyZQq3.js",
     "revision": null
   }, {
-    "url": "static/PWAInstallationGuide-DtABZ_x-.js",
+    "url": "static/PosterPicker-B5XQ8Qrk.js",
     "revision": null
   }, {
-    "url": "static/MultiAddDialog-Dcvp-0xL.js",
+    "url": "static/PWAInstallationGuide-bs-XEbaR.js",
     "revision": null
   }, {
-    "url": "static/ModalOpenContext-C_Zirt8k.js",
+    "url": "static/MultiAddDialog-CRNSIevf.js",
     "revision": null
   }, {
-    "url": "static/ImportLibraryDialog-DjGOCG3X.js",
+    "url": "static/ModalOpenContext-DrgwwJuQ.js",
     "revision": null
   }, {
-    "url": "static/ExportLibraryDialog-C0iS4lNm.js",
+    "url": "static/LogsDialog-C652xXbF.js",
     "revision": null
   }, {
-    "url": "static/EditTorrentDialog-B8yetboK.js",
+    "url": "static/ImportLibraryDialog-C_PvemAj.js",
     "revision": null
   }, {
-    "url": "static/DonateSnackbar-BGOrpRrI.js",
+    "url": "static/ExportLibraryDialog-Nc_dgB5C.js",
     "revision": null
   }, {
-    "url": "static/DonateDialog-FEoS_qlO.js",
+    "url": "static/EditTorrentDialog-BPgNZuyX.js",
     "revision": null
   }, {
-    "url": "static/DetailsDialog-BXyvHKMd.js",
+    "url": "static/DonateSnackbar-BFwaRj5C.js",
     "revision": null
   }, {
-    "url": "static/CommandPalette-K7mJjweA.js",
+    "url": "static/DonateDialog-BetKqyS0.js",
     "revision": null
   }, {
-    "url": "static/CloseServerDialog-BJ2b-A46.js",
+    "url": "static/DetailsDialog-D7d4ciDu.js",
     "revision": null
   }, {
-    "url": "static/CategoriesDrawer-CYP3Zjrs.js",
+    "url": "static/CommandPalette-CGcC8nMz.js",
     "revision": null
   }, {
-    "url": "static/AppDialog-W-PVsYPR.js",
+    "url": "static/CloseServerDialog-BuUGoqd9.js",
     "revision": null
   }, {
-    "url": "static/AndroidInstallBanner-Cj2i414s.js",
+    "url": "static/CategoriesDrawer-D8jNCzXm.js",
     "revision": null
   }, {
-    "url": "static/AddDialog-BhZRvllV.js",
+    "url": "static/AppDialog-BsGzl7GJ.js",
     "revision": null
   }, {
-    "url": "static/AboutDialog-CQ-vwlvi.js",
+    "url": "static/AndroidInstallBanner-CgyeQQH7.js",
+    "revision": null
+  }, {
+    "url": "static/AddDialog-CzITR_nE.js",
+    "revision": null
+  }, {
+    "url": "static/AboutDialog-CUldUI53.js",
     "revision": null
   }, {
     "url": "brand/logo-light.svg",
@@ -286,7 +295,7 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
-    denylist: [/^\/stream/, /^\/play/, /^\/subs/, /^\/playlist/, /^\/msx/, /^\/files/, /^\/torrent/, /^\/torrents/, /^\/cache/, /^\/settings/, /^\/echo/, /^\/gst/, /^\/ffp/, /^\/download/, /^\/viewed/, /^\/search/, /^\/tmdb/, /^\/torznab/, /^\/storage/, /^\/waf/, /^\/mcp/, /^\/shutdown/, /^\/playlistall/, /^\/swagger/, /^\/stat/, /^\/magnets/, /^\/runtime/, /^\/debug/, /^\/ssl/, /^\/mediabase/]
+    denylist: [/^\/stream/, /^\/play/, /^\/subs/, /^\/playlist/, /^\/msx/, /^\/files/, /^\/torrent/, /^\/torrents/, /^\/cache/, /^\/settings/, /^\/echo/, /^\/gst/, /^\/ffp/, /^\/download/, /^\/viewed/, /^\/search/, /^\/tmdb/, /^\/torznab/, /^\/storage/, /^\/waf/, /^\/mcp/, /^\/shutdown/, /^\/playlistall/, /^\/swagger/, /^\/stat/, /^\/magnets/, /^\/runtime/, /^\/logs/, /^\/debug/, /^\/ssl/, /^\/mediabase/]
   }));
 
 }));

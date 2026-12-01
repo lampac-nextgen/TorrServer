@@ -1,0 +1,1 @@
+import{a as e}from"./vendor-CNjfRVG2.js";import{p as t}from"./hosts-DAwG383U.js";var n=[`runtime-status`],r=async n=>{let{data:r}=await e.get(t(),{signal:n});return r};export{r as n,n as t};
