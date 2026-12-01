@@ -4,8 +4,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"server/log"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -111,4 +113,23 @@ func TestViewedRemRequiresHash(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("rem %d %s", w.Code, w.Body.String())
 	}
+}
+
+func TestShutdownRefusalIsLogged(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	old := sets.ReadOnly
+	sets.ReadOnly = true
+	t.Cleanup(func() { sets.ReadOnly = old })
+	start := time.Now()
+
+	r := gin.New()
+	r.GET("/shutdown", shutdown)
+	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/shutdown", nil))
+
+	for _, e := range log.Search(log.Query{MinLevel: log.LevelDebug, Contains: "Shutdown refused"}) {
+		if !e.Time.Before(start) && e.Level == log.LevelWarn {
+			return
+		}
+	}
+	t.Fatal("no warning for a refused shutdown")
 }

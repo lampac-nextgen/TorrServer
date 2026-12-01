@@ -41,7 +41,14 @@ Data is in fields, so it can be filtered by `sub` or searched in the web UI.
 | `Loading torrent from DB` | torr | `hash`, once per torrent however many requests ask for it |
 | `Torrent closed by idle timeout`, `Torrent dropped by request`, `Torrent removed by request` | torr | `hash`, the reason a torrent was closed |
 | `Create cache`, `Close cache` | cache | `name`, `hash`; on close also `age` (seconds the cache lived) and `filled` (bytes held) |
+| `Request failed` | web | `method`, `path` (no query), `status`, `dur`, `client`, `err`; every 5xx, once per route every 10 s with `suppressed` |
+| `Request blocked` | waf | `client`, `reason` (`blacklist`, `not in whitelist`, `referer`, `unknown address`), `path`; once per client and reason a minute |
+| `Authentication failed` | auth | `client`, `method`, `user` (never the password); only when credentials were sent, once per client a minute |
+| `Shutdown requested`, `Shutdown refused: read-only mode` | api | `client`, `reason` |
+| `WAF lists updated` | api | `client`, entry counts |
 | `Log level changed` | api | `from`, `to`; a switch to `debug` is a `warn` so it shows at any level |
+
+Links in records are reduced to what is safe to share: a magnet keeps its hash and name (`xt`, `dn`) and loses the tracker URLs with their passkeys, and a proxy URL is written as `scheme://host`.
 
 A `Close cache` with none of the three torrent records before it for the same hash means the server stopped or the BitTorrent client was replaced (saving settings does that).
 

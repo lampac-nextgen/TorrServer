@@ -1,10 +1,12 @@
 package log
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -55,5 +57,51 @@ func TestRecoveryPassesNormalRequests(t *testing.T) {
 	recoveryEngine().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/ok", nil))
 	if w.Code != http.StatusOK || buf.String() != "" {
 		t.Fatalf("status %d, log %q", w.Code, buf.String())
+	}
+}
+
+func TestServerErrorsLogsFiveHundredsOnce(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	serverErrorLimiter = NewLimiter(time.Hour)
+	r := gin.New()
+	r.Use(ServerErrors(), Recovery())
+	r.GET("/fail", func(c *gin.Context) {
+		_ = c.AbortWithError(http.StatusInternalServerError, errors.New("torrent connection timeout"))
+	})
+	r.GET("/boom", func(c *gin.Context) { panic("kaput") })
+	r.GET("/missing", func(c *gin.Context) { c.Status(http.StatusNotFound) })
+	run := func(path string) {
+		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, path+"?secret=1", nil))
+	}
+	start := time.Now()
+	for i := 0; i < 3; i++ {
+		run("/fail")
+	}
+	run("/boom")
+	run("/missing")
+
+	var failed, panicked, other int
+	for _, e := range Search(Query{MinLevel: LevelDebug}) {
+		if e.Time.Before(start) {
+			continue
+		}
+		switch {
+		case e.Msg == "Request failed":
+			failed++
+			if !strings.Contains(e.Line, "path=/fail") || !strings.Contains(e.Line, "status=500") ||
+				!strings.Contains(e.Line, "torrent connection timeout") || strings.Contains(e.Line, "secret") {
+				t.Errorf("record: %s", e.Line)
+			}
+		case strings.HasPrefix(e.Msg, "Handler panicked"):
+			panicked++
+		default:
+			other++
+		}
+	}
+	if failed != 1 {
+		t.Errorf("%d Request failed records for 3 identical failures, want 1", failed)
+	}
+	if panicked != 1 {
+		t.Errorf("%d panic records, want 1 (and no second Request failed for it)", panicked)
 	}
 }

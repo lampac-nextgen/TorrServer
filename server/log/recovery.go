@@ -20,6 +20,7 @@ func Recovery() gin.HandlerFunc {
 		} else {
 			l.Panic("Handler panicked", recovered)
 		}
+		MarkFailureLogged(c)
 		c.AbortWithStatus(http.StatusInternalServerError)
 	})
 }

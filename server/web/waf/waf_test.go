@@ -7,10 +7,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"server/log"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"server/settings"
 
@@ -477,6 +479,45 @@ func TestConcurrentUpdatesNeverMixConfigurations(t *testing.T) {
 		close(errs)
 		for err := range errs {
 			t.Error(err)
+		}
+	})
+}
+
+// A block is written to the main log, once per client and reason a minute.
+func TestBlockedRequestsAreLoggedOnce(t *testing.T) {
+	withTestWAFDB(t, func(dir string) {
+		if err := settings.SetWAFConfig(settings.WAFConfig{Blacklist: []string{"127.0.0.1"}}); err != nil {
+			t.Fatal(err)
+		}
+		Load()
+		blockedLimiter = log.NewLimiter(time.Hour)
+
+		r := gin.New()
+		r.Use(WAF())
+		r.GET("/x", func(c *gin.Context) { c.String(200, "ok") })
+		start := time.Now()
+		for i := 0; i < 3; i++ {
+			req := httptest.NewRequest(http.MethodGet, "/x?token=abc", nil)
+			req.RemoteAddr = "127.0.0.1:9999"
+			r.ServeHTTP(httptest.NewRecorder(), req)
+		}
+
+		var lines []string
+		for _, e := range log.Search(log.Query{MinLevel: log.LevelDebug, Sub: "waf", Contains: "Request blocked"}) {
+			if !e.Time.Before(start) {
+				lines = append(lines, e.Line)
+			}
+		}
+		if len(lines) != 1 {
+			t.Fatalf("%d records for 3 blocked requests, want 1: %v", len(lines), lines)
+		}
+		for _, want := range []string{"client=127.0.0.1", "reason=blacklist", "path=/x"} {
+			if !strings.Contains(lines[0], want) {
+				t.Errorf("record lacks %q: %s", want, lines[0])
+			}
+		}
+		if strings.Contains(lines[0], "token") {
+			t.Errorf("the query is in the record: %s", lines[0])
 		}
 	})
 }

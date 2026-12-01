@@ -2,12 +2,25 @@ package api
 
 import (
 	"net/http"
+	"strings"
 
+	"server/log"
 	sets "server/settings"
 	"server/web/waf"
 
 	"github.com/gin-gonic/gin"
 )
+
+// countEntries counts the non-empty lines of a list sent as text.
+func countEntries(list string) int {
+	n := 0
+	for _, line := range strings.Split(list, "\n") {
+		if strings.TrimSpace(line) != "" {
+			n++
+		}
+	}
+	return n
+}
 
 type wafResponse struct {
 	Whitelist      string        `json:"whitelist"`
@@ -93,5 +106,7 @@ func updateWAF(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	log.Info("WAF lists updated", log.AttrSub, "api", "client", c.ClientIP(),
+		"whitelist", countEntries(*req.Whitelist), "blacklist", countEntries(*req.Blacklist), "referers", countEntries(*req.Referers))
 	c.JSON(http.StatusOK, snapshotToResponse(snap))
 }

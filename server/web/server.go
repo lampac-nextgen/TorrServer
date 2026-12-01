@@ -103,7 +103,7 @@ func Start() error {
 	}
 
 	route := gin.New()
-	route.Use(log.WebLogger(), waf.WAF(), log.Recovery(), cors.New(corsCfg), location.Default())
+	route.Use(log.WebLogger(), waf.WAF(), log.ServerErrors(), log.Recovery(), cors.New(corsCfg), location.Default())
 	auth.SetupAuth(route)
 
 	route.GET("/echo", echo)
