@@ -3,7 +3,6 @@ package torr
 import (
 	"context"
 	"fmt"
-	"log"
 	"maps"
 	"net"
 	"net/http"
@@ -19,6 +18,7 @@ import (
 	"github.com/anacrolix/torrent"
 	"github.com/anacrolix/torrent/metainfo"
 
+	tlog "server/log"
 	"server/settings"
 	"server/torr/storage/torrstor"
 	"server/torr/utils"
@@ -78,6 +78,21 @@ func NewBTS() *BTServer {
 // Connect does not log the config: reconnect calls it once a second while the
 // old uTP socket still holds the port. Callers log it once.
 func (bt *BTServer) Connect() error {
+	port, err := bt.connect()
+	if err != nil {
+		return err
+	}
+	// Written after bt.mu is released: a log write is disk I/O and Connect already
+	// holds the lock across torrent.NewClient.
+	tlog.Info("Listening", tlog.AttrSub, "btserver", "port", port)
+	tlog.Info("BitTorrent client", append([]any{tlog.AttrSub, "btserver"}, clientSummary(settings.BTsets)...)...)
+	return nil
+}
+
+// connect builds the client under bt.mu and returns its listen port. configure still
+// writes its own records (listen address, public IP, proxy) under the lock, as it did
+// before the logger change; only the two records in Connect were moved out.
+func (bt *BTServer) connect() (int, error) {
 	bt.mu.Lock()
 	defer bt.mu.Unlock()
 	bt.shutdownLocked()
@@ -87,12 +102,12 @@ func (bt *BTServer) Connect() error {
 	client, err := torrent.NewClient(bt.config)
 	if err != nil {
 		bt.shutdownLocked()
-		return err
+		return 0, err
 	}
 	bt.client = client
 	bt.torrents = make(map[metainfo.Hash]*Torrent)
 	InitApiHelper(bt)
-	return nil
+	return client.LocalPort(), nil
 }
 
 func (bt *BTServer) Disconnect() {
@@ -142,6 +157,10 @@ func (bt *BTServer) configure() {
 	cliVers := userAgent
 
 	bt.config.Debug = settings.BTsets.EnableDebug
+	// Route the client's own log through server/log: same file, format and
+	// level. The filter follows the level at connect time; the client is
+	// rebuilt when settings change.
+	bt.config.Logger = tlog.LibraryLogger()
 	bt.config.DisableIPv6 = !settings.BTsets.EnableIPv6
 	bt.config.DisableTCP = settings.BTsets.DisableTCP
 	bt.config.DisableUTP = settings.BTsets.DisableUTP
@@ -179,21 +198,21 @@ func (bt *BTServer) configure() {
 		bt.config.UploadRateLimiter = utils.Limit(settings.BTsets.UploadRateLimit * 1024)
 	}
 	if settings.TorAddr != "" {
-		log.Println("Set listen addr", settings.TorAddr)
+		tlog.Info("Listen address set", tlog.AttrSub, "btserver", "addr", settings.TorAddr)
 		bt.config.SetListenAddr(settings.TorAddr)
 	} else {
 		if settings.BTsets.PeersListenPort > 0 {
-			log.Println("Set listen port", settings.BTsets.PeersListenPort)
+			tlog.Info("Listen port set", tlog.AttrSub, "btserver", "port", settings.BTsets.PeersListenPort)
 			bt.config.ListenPort = settings.BTsets.PeersListenPort
 		} else {
-			log.Println("Set listen port to random autoselect (0)")
+			tlog.Debug("Listen port is chosen at random", tlog.AttrSub, "btserver")
 			bt.config.ListenPort = 0
 		}
 	}
 
 	// Configure proxy if enabled
 	if err := bt.configureProxy(); err != nil {
-		log.Println("Proxy configuration error:", err)
+		tlog.Error("Proxy configuration failed", tlog.AttrSub, "btserver", "err", err)
 	}
 
 	var err error
@@ -210,14 +229,14 @@ func (bt *BTServer) configure() {
 		defer cancel()
 		bt.config.PublicIp4, err = publicip.Get4(ctx)
 		if err != nil {
-			log.Printf("error getting public ipv4 address: %v", err)
+			tlog.Warn("Public IPv4 lookup failed", tlog.AttrSub, "btserver", "err", tlog.ErrText(err))
 		}
 	}
 	if bt.config.PublicIp4.To4() == nil { // possible IPv6 from publicip.Get4(ctx)
 		bt.config.PublicIp4 = nil
 	}
 	if bt.config.PublicIp4 != nil {
-		log.Println("PublicIp4:", bt.config.PublicIp4)
+		tlog.Info("Public IPv4", tlog.AttrSub, "btserver", "ip", bt.config.PublicIp4)
 	}
 
 	// set public IPv6
@@ -232,14 +251,14 @@ func (bt *BTServer) configure() {
 		defer cancel()
 		bt.config.PublicIp6, err = publicip.Get6(ctx)
 		if err != nil {
-			log.Printf("error getting public ipv6 address: %v", err)
+			tlog.Warn("Public IPv6 lookup failed", tlog.AttrSub, "btserver", "err", tlog.ErrText(err))
 		}
 	}
 	if bt.config.PublicIp6.To16() == nil { // just 4 sure it's valid IPv6
 		bt.config.PublicIp6 = nil
 	}
 	if bt.config.PublicIp6 != nil {
-		log.Println("PublicIp6:", bt.config.PublicIp6)
+		tlog.Info("Public IPv6", tlog.AttrSub, "btserver", "ip", bt.config.PublicIp6)
 	}
 }
 
@@ -272,7 +291,7 @@ func (bt *BTServer) configureProxy() error {
 
 	switch proxyMode {
 	case "full":
-		log.Printf("Configuring proxy for all BitTorrent traffic: %s://%s", scheme, parsedURL.Host)
+		tlog.Info("Proxy for all BitTorrent traffic (tracker, DHT, peers)", tlog.AttrSub, "btserver", "scheme", scheme, "host", parsedURL.Host)
 
 		// Set ProxyURL - this will be used by anacrolix/torrent for all BitTorrent traffic
 		bt.config.ProxyURL = proxyURL
@@ -282,24 +301,21 @@ func (bt *BTServer) configureProxy() error {
 			return parsedURL, nil
 		}
 
-		log.Println("Proxy configured successfully for all BitTorrent connections (tracker, DHT, peers)")
 	case "peers":
-		log.Printf("Configuring proxy for peer connections only: %s://%s", scheme, parsedURL.Host)
+		tlog.Info("Proxy for peer and DHT connections only", tlog.AttrSub, "btserver", "scheme", scheme, "host", parsedURL.Host)
 
 		// Set ProxyURL for peer connections, but don't set HTTPProxy
 		// This routes DHT and peer connections through proxy, but not HTTP tracker requests
 		bt.config.ProxyURL = proxyURL
 
-		log.Println("Proxy configured successfully for peer and DHT connections only")
 	default:
-		log.Printf("Configuring proxy for HTTP tracker requests only: %s://%s", scheme, parsedURL.Host)
+		tlog.Info("Proxy for HTTP tracker requests only", tlog.AttrSub, "btserver", "scheme", scheme, "host", parsedURL.Host)
 
 		// Only set HTTPProxy for tracker requests, don't set ProxyURL
 		bt.config.HTTPProxy = func(req *http.Request) (*url.URL, error) {
 			return parsedURL, nil
 		}
 
-		log.Println("Proxy configured successfully for HTTP tracker connections only")
 	}
 
 	return nil

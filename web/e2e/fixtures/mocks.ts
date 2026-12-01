@@ -159,6 +159,23 @@ export const fixtureRuntime = {
   fuse_path: '',
 }
 
+export const fixtureLogs = {
+  level: 'info',
+  format: 'text',
+  capacity: 500,
+  subsystems: ['torr', 'web'],
+  entries: [
+    {
+      time: '2026-12-01T10:00:00Z',
+      level: 'info',
+      sub: 'torr',
+      msg: 'client started',
+      line: 'INFO torr client started',
+    },
+    { time: '2026-12-01T10:00:01Z', level: 'error', sub: 'web', msg: 'boom', line: 'ERROR web boom' },
+  ],
+}
+
 const json = (body: unknown) => ({
   status: 200,
   contentType: 'application/json',
@@ -188,6 +205,7 @@ export async function installMocks(
   await page.route('**/storage/settings', route => route.fulfill(json({})))
   await page.route('**/viewed', route => route.fulfill(json([])))
   await page.route('**/runtime/status', route => route.fulfill(json(fixtureRuntime)))
+  await page.route('**/logs?*', route => route.fulfill(json(fixtureLogs)))
   await page.route('**/cache', route => route.fulfill(json(cache)))
 
   await page.route('**/waf', async route => {

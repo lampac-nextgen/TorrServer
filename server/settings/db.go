@@ -23,7 +23,7 @@ func NewTDB() TorrServerDB {
 	}
 	db, err := bolt.Open(filepath.Join(Path, "config.db"), 0o666, &bolt.Options{Timeout: 5 * time.Second})
 	if err != nil {
-		log.TLogln(err)
+		log.Error("Open config.db failed", log.AttrSub, "settings", "err", err)
 		return nil
 	}
 
@@ -72,7 +72,7 @@ func (v *TDB) Get(xpath, name string) []byte {
 		return nil
 	})
 	if err != nil {
-		log.TLogln("Error get sets", xpath+"/"+name, ", error:", err)
+		log.Error("Read setting failed", log.AttrSub, "settings", "path", xpath+"/"+name, "err", err)
 	}
 
 	return ret
@@ -102,8 +102,8 @@ func (v *TDB) Set(xpath, name string, value []byte) {
 		return buckt.Put([]byte(name), value)
 	})
 	if err != nil {
-		log.TLogln("Error put sets", xpath+"/"+name, ", error:", err)
-		log.TLogln("value:", value)
+		log.Error("Write setting failed", log.AttrSub, "settings", "path", xpath+"/"+name, "err", err)
+		log.Debug("Setting value size", log.AttrSub, "settings", "path", xpath+"/"+name, "bytes", len(value))
 	}
 }
 
@@ -139,7 +139,7 @@ func (v *TDB) List(xpath string) []string {
 		return nil
 	})
 	if err != nil {
-		log.TLogln("Error list sets", xpath, ", error:", err)
+		log.Error("List settings failed", log.AttrSub, "settings", "path", xpath, "err", err)
 	}
 
 	return ret
@@ -169,7 +169,7 @@ func (v *TDB) Rem(xpath, name string) {
 		return buckt.Delete([]byte(name))
 	})
 	if err != nil {
-		log.TLogln("Error rem sets", xpath+"/"+name, ", error:", err)
+		log.Error("Remove setting failed", log.AttrSub, "settings", "path", xpath+"/"+name, "err", err)
 	}
 }
 
@@ -201,6 +201,6 @@ func (v *TDB) Clear(xPath string) {
 		})
 	})
 	if err != nil {
-		log.TLogln("Error clear xPath", xPath, ", error:", err)
+		log.Error("Clear settings path failed", log.AttrSub, "settings", "path", xPath, "err", err)
 	}
 }

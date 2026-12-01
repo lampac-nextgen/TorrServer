@@ -22,7 +22,7 @@ var missingMethods = []string{
 }
 
 func MountWebDAV(r *gin.Engine) {
-	log.TLogln("Starting WebDAV")
+	log.Info("Starting WebDAV", log.AttrSub, "webdav")
 	tfs := torrfs.AsFS(torrfs.New())
 
 	h := &webdav.Handler{

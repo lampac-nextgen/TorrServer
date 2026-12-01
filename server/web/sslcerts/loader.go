@@ -69,11 +69,11 @@ func (l *Loader) reloadLocked() {
 
 	cert, err := loadPair(certFile, keyFile)
 	if err != nil {
-		log.TLogln("TLS certificate reload failed, keeping previous certificate:", err)
+		log.Warn("TLS certificate reload failed, keeping the previous certificate", log.AttrSub, "tls", "err", err)
 		return
 	}
 	l.cert = cert
-	log.TLogln("TLS certificate reloaded:", certFile, "expires:", cert.Leaf.NotAfter.Format(time.RFC3339))
+	log.Info("TLS certificate reloaded", log.AttrSub, "tls", "cert", certFile, "expires", cert.Leaf.NotAfter.Format(time.RFC3339))
 }
 
 func modTime(path string) time.Time {
@@ -101,7 +101,7 @@ func RenewLoop(stop <-chan struct{}, interval time.Duration, paths func() (certF
 			continue
 		}
 		if _, _, _, err := EnsureCert(certFile, keyFile, ips()); err != nil {
-			log.TLogln("Self-signed certificate renewal failed:", err)
+			log.Error("Self-signed certificate renewal failed", log.AttrSub, "tls", "err", err)
 		}
 	}
 }

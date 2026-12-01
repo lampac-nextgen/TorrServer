@@ -132,7 +132,7 @@ func (r *Reader) ReadContext(ctx context.Context, p []byte) (n int, err error) {
 		r.lastAccess = time.Now().Unix()
 		r.mu.Unlock()
 	} else {
-		log.TLogln("Torrent closed and readed")
+		log.Debug("Read on a closed torrent", log.AttrSub, "cache")
 	}
 	return
 }

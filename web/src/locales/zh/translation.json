@@ -657,5 +657,14 @@
     "Whitelist": "IP 白名单",
     "WhitelistHint": "留空以禁用白名单。例如：local:127.0.0.1 或 10.0.0.0/8"
   },
-  "WebDAVStatus": "WebDAV"
+  "WebDAVStatus": "WebDAV",
+  "Logs": "日志",
+  "LogsShow": "级别",
+  "LogsSubsystem": "子系统",
+  "LogsAllSubsystems": "全部",
+  "LogsSearch": "搜索日志",
+  "LogsAutoRefresh": "自动刷新",
+  "LogsServerLevel": "服务器级别",
+  "LogsDownload": "下载日志",
+  "LogsEmpty": "暂无日志"
 }

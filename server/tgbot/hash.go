@@ -151,7 +151,7 @@ func sendHashPage(c tele.Context, page int) error {
 
 	kbd := &tele.ReplyMarkup{InlineKeyboard: [][]tele.InlineButton{navRow}}
 	if err := c.Send(msg, kbd); err != nil {
-		log.TLogln("tg hash send err", err)
+		log.Warn("Hash send failed", log.AttrSub, "tgbot", "err", err)
 		return err
 	}
 	return nil

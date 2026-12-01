@@ -657,5 +657,14 @@
     "Whitelist": "Бял списък IP",
     "WhitelistHint": "Празен списък изключва whitelist. Пример: local:127.0.0.1 или 10.0.0.0/8"
   },
-  "WebDAVStatus": "WebDAV"
+  "WebDAVStatus": "WebDAV",
+  "Logs": "Логове",
+  "LogsShow": "Ниво",
+  "LogsSubsystem": "Подсистема",
+  "LogsAllSubsystems": "Всички",
+  "LogsSearch": "Търсене в логовете",
+  "LogsAutoRefresh": "Автоматично обновяване",
+  "LogsServerLevel": "Ниво на сървъра",
+  "LogsDownload": "Изтегли лога",
+  "LogsEmpty": "Няма записи"
 }

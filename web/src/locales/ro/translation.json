@@ -657,5 +657,14 @@
     "Whitelist": "Listă albă IP",
     "WhitelistHint": "Lasă gol pentru dezactivare. Exemplu: local:127.0.0.1 sau 10.0.0.0/8"
   },
-  "WebDAVStatus": "WebDAV"
+  "WebDAVStatus": "WebDAV",
+  "Logs": "Jurnale",
+  "LogsShow": "Nivel",
+  "LogsSubsystem": "Subsistem",
+  "LogsAllSubsystems": "Toate",
+  "LogsSearch": "Caută în jurnale",
+  "LogsAutoRefresh": "Reîmprospătare automată",
+  "LogsServerLevel": "Nivelul serverului",
+  "LogsDownload": "Descarcă jurnalul",
+  "LogsEmpty": "Nicio înregistrare"
 }

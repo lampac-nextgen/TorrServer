@@ -50,3 +50,6 @@ toolchains/
 
 # local e2e binaries and reports
 /tmp/
+
+# make bench output
+server/bench.txt

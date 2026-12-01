@@ -1,18 +1,20 @@
 package auth
 
 import (
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
+	"server/leakcheck"
+	"server/log"
+	"server/settings"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
-
-	"server/leakcheck"
-	"server/settings"
 )
 
 func TestSetupAuthMissingAndValidAccounts(t *testing.T) {
@@ -298,4 +300,71 @@ func TestAccountsWatchSurvivesRestart(t *testing.T) {
 
 	StopAccountsWatch()
 	leakcheck.AssertNoGoroutineLeak(t, baseline)
+}
+
+func authFailures(since time.Time) []string {
+	var out []string
+	for _, e := range log.Search(log.Query{MinLevel: log.LevelDebug, Sub: "auth", Contains: "Authentication failed"}) {
+		if !e.Time.Before(since) {
+			out = append(out, e.Line)
+		}
+	}
+	return out
+}
+
+// A refused login is a warning with the user name and no password; a request that sent no
+// credentials (the browser's first step) is not a failure.
+func TestFailedLoginIsLogged(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	settings.HttpAuth = true
+	t.Cleanup(func() { settings.HttpAuth = false })
+	authFailLimiter = log.NewLimiter(time.Hour)
+
+	r := gin.New()
+	r.GET("/p", CheckAuth(), func(c *gin.Context) { c.Status(http.StatusOK) })
+	do := func(header string) int {
+		req := httptest.NewRequest(http.MethodGet, "/p", nil)
+		req.RemoteAddr = "10.1.2.3:5555"
+		if header != "" {
+			req.Header.Set("Authorization", header)
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w.Code
+	}
+
+	start := time.Now()
+	if code := do(""); code != http.StatusUnauthorized {
+		t.Fatalf("no credentials: %d", code)
+	}
+	if got := authFailures(start); len(got) != 0 {
+		t.Fatalf("a request without credentials was logged: %v", got)
+	}
+	bad := "Basic " + base64.StdEncoding.EncodeToString([]byte("alice:hunter2"))
+	for i := 0; i < 3; i++ {
+		do(bad)
+	}
+	got := authFailures(start)
+	if len(got) != 1 {
+		t.Fatalf("%d records for 3 failed logins, want 1: %v", len(got), got)
+	}
+	for _, want := range []string{"client=10.1.2.3", "user=alice", "method=basic"} {
+		if !strings.Contains(got[0], want) {
+			t.Errorf("record lacks %q: %s", want, got[0])
+		}
+	}
+	if strings.Contains(got[0], "hunter2") {
+		t.Errorf("the password is in the record: %s", got[0])
+	}
+}
+
+func TestBasicUserWithoutColonIsHidden(t *testing.T) {
+	h := "Basic " + base64.StdEncoding.EncodeToString([]byte("s3cretToken"))
+	if got := basicUser(h); got != "-" {
+		t.Fatalf("basicUser = %q", got)
+	}
+	h = "Basic " + base64.StdEncoding.EncodeToString([]byte("admin:pw"))
+	if got := basicUser(h); got != "admin" {
+		t.Fatalf("basicUser = %q", got)
+	}
 }

@@ -44,7 +44,7 @@ func (p *DiskPiece) WriteAt(b []byte, off int64) (n int, err error) {
 	}
 	ff, err := os.OpenFile(p.name, os.O_RDWR|os.O_CREATE, 0o666)
 	if err != nil {
-		log.TLogln("Error open file:", err)
+		log.Error("Open piece file failed", log.AttrSub, "cache", "file", p.name, "err", err)
 		return 0, err
 	}
 	defer func() { _ = ff.Close() }()
@@ -76,7 +76,7 @@ func (p *DiskPiece) ReadAt(b []byte, off int64) (n int, err error) {
 		return 0, err
 	}
 	if err != nil {
-		log.TLogln("Error open file:", err)
+		log.Error("Open piece file failed", log.AttrSub, "cache", "file", p.name, "err", err)
 		return 0, err
 	}
 	defer func() { _ = ff.Close() }()

@@ -644,6 +644,121 @@ const docTemplate = `{
                 }
             }
         },
+        "/logs": {
+            "get": {
+                "security": [
+                    {
+                        "BasicAuth": []
+                    }
+                ],
+                "description": "Returns the newest records of the in-memory log buffer, oldest first, with the current level.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "API"
+                ],
+                "summary": "Recent log records",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Minimum level: debug (default), info, warn, error",
+                        "name": "level",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only this subsystem, for example stream",
+                        "name": "sub",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only records containing this text (case-insensitive)",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Newest N records (default 200, max 1000)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/api.LogsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/logs/download": {
+            "get": {
+                "security": [
+                    {
+                        "BasicAuth": []
+                    }
+                ],
+                "description": "Returns the log file when one is configured (-l), otherwise the in-memory buffer in the configured format (text or json lines).",
+                "produces": [
+                    "text/plain"
+                ],
+                "tags": [
+                    "API"
+                ],
+                "summary": "Download the log",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/logs/level": {
+            "post": {
+                "security": [
+                    {
+                        "BasicAuth": []
+                    }
+                ],
+                "description": "Changes the log level until the server restarts. It also stops the debug setting from changing the level.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "API"
+                ],
+                "summary": "Change the log level",
+                "parameters": [
+                    {
+                        "description": "level: debug, info, warn, error or none",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/api.logLevelReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/api.logLevelReq"
+                        }
+                    }
+                }
+            }
+        },
         "/magnets": {
             "get": {
                 "description": "Get HTML of magnet links.",
@@ -1815,6 +1930,36 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "api.LogsResponse": {
+            "type": "object",
+            "properties": {
+                "capacity": {
+                    "description": "Capacity is how many records the buffer keeps.",
+                    "type": "integer"
+                },
+                "entries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/log.Entry"
+                    }
+                },
+                "format": {
+                    "description": "Format is the file format: text or json.",
+                    "type": "string"
+                },
+                "level": {
+                    "description": "Level is the current log level: debug, info, warn, error or none.",
+                    "type": "string"
+                },
+                "subsystems": {
+                    "description": "Subsystems lists the subsystems present in the buffer.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "api.RuntimeMemory": {
             "type": "object",
             "properties": {
@@ -2071,6 +2216,14 @@ const docTemplate = `{
                 }
             }
         },
+        "api.logLevelReq": {
+            "type": "object",
+            "properties": {
+                "level": {
+                    "type": "string"
+                }
+            }
+        },
         "api.mediaBaseResponse": {
             "type": "object",
             "properties": {
@@ -2184,6 +2337,33 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "whitelist": {
+                    "type": "string"
+                }
+            }
+        },
+        "log.Entry": {
+            "type": "object",
+            "properties": {
+                "level": {
+                    "description": "MarshalJSON writes the name",
+                    "type": "string",
+                    "enum": [
+                        "debug",
+                        "info",
+                        "warn",
+                        "error"
+                    ]
+                },
+                "line": {
+                    "type": "string"
+                },
+                "msg": {
+                    "type": "string"
+                },
+                "sub": {
+                    "type": "string"
+                },
+                "time": {
                     "type": "string"
                 }
             }

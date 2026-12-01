@@ -95,7 +95,7 @@ func addTorrent(req torrReqJS, c *gin.Context) {
 		return
 	}
 
-	log.TLogln("add torrent", req.Link)
+	log.Info("Add torrent", log.AttrSub, "api", "link", log.SafeLink(req.Link))
 	req.Link = strings.ReplaceAll(req.Link, "&amp;", "&")
 
 	var torrSpec *torrent.TorrentSpec
@@ -105,7 +105,7 @@ func addTorrent(req torrReqJS, c *gin.Context) {
 	if strings.HasPrefix(req.Link, "torrs://") {
 		torrSpec, torrsHash, err = utils.ParseTorrsHash(req.Link)
 		if err != nil {
-			log.TLogln("error parse torrshash:", err)
+			log.Warn("Add torrent: bad torrs link", log.AttrSub, "api", "err", err)
 			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": errors.Errorf("error parse torrshash: %v", err).Error()})
 			return
 		}
@@ -121,7 +121,7 @@ func addTorrent(req torrReqJS, c *gin.Context) {
 	} else {
 		torrSpec, err = utils.ParseLink(req.Link)
 		if err != nil {
-			log.TLogln("error parse link:", err)
+			log.Warn("Add torrent: bad link", log.AttrSub, "api", "err", err)
 			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": errors.Errorf("error parse link: %v", err).Error()})
 			return
 		}
@@ -129,7 +129,7 @@ func addTorrent(req torrReqJS, c *gin.Context) {
 
 	tor, err := torr.AddTorrent(torrSpec, req.Title, req.Poster, req.Data, req.Category)
 	if err != nil {
-		log.TLogln("error add torrent:", err)
+		log.Error("Add torrent failed", log.AttrSub, "api", "err", err)
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": errors.Errorf("error adding torrent: %v", err).Error()})
 		return
 	}
@@ -140,7 +140,7 @@ func addTorrent(req torrReqJS, c *gin.Context) {
 
 	go func() {
 		if !tor.GotInfo() {
-			log.TLogln("error add torrent:", "timeout connection get torrent info")
+			log.Warn("Add torrent: timed out getting torrent info", log.AttrSub, "api")
 			return
 		}
 

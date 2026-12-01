@@ -72,6 +72,7 @@ export default defineConfig(({ mode }) => {
             /^\/magnets/,
             // Same relative-base trap: /runtime/status → ./static → /runtime/static/*.js 404.
             /^\/runtime/,
+            /^\/logs/,
             /^\/debug/,
             /^\/ssl/,
             /^\/mediabase/,
@@ -117,6 +118,7 @@ export default defineConfig(({ mode }) => {
         '/mcp': proxyTarget,
         '/playlistall': proxyTarget,
         '/runtime': proxyTarget,
+        '/logs': proxyTarget,
         '/debug': proxyTarget,
         '/ssl': proxyTarget,
         '/mediabase': proxyTarget,

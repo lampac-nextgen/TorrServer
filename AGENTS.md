@@ -91,7 +91,7 @@ API contracts the UI depends on:
 | `server/tgbot` | Telegram | `httptest` plus `tele.Settings{URL, Offline: true}`. |
 | `server/torznab`, `server/rutor` | Search | `LIVE_INDEXER=1` is the only live test. |
 | `server/subs`, `torrshash`, `mimetype`, `library` | Subtitles, `torrs://` tokens, MIME, URL helpers | Pure. Prefer tests here over new helpers. |
-| `server/log` | File log, 100MB truncate-by-delete, web access log | `TLogln`. No metrics bus. |
+| `server/log` | Levelled `slog`-style logger, ring buffer, rotation, web access log | `Debug/Info/Warn/Error` with `log.AttrSub`. No metrics bus. |
 | `server/leakcheck` | `AssertNoGoroutineLeak`, `Heap` | Shared by lifecycle tests. No assertions of its own. |
 | `server/mobile/torrserverkit` | iOS XCFramework host | `Embedded` must stay free of `os.Exit`. |
 | `server/docs` | Generated Swagger | Excluded from `make test`. Do not edit by hand. |
@@ -220,7 +220,7 @@ Storage handles:
 - `torr.Shutdown` exits 0 only when not embedded, after `Disconnect` and `CloseDB`.
 - `FuseAutoMount` and `cmd/preconfig_*.go` still call `os.Exit` directly. New library code does not.
 
-Logging is `server/log`. DLNA uses `github.com/anacrolix/log`. There is no event bus. Debug lines are gated by `BTsets.EnableDebug`. A log file at 100MB is deleted and recreated, not rotated.
+Logging is `server/log`: `log.Debug/Info/Warn/Error(msg, key, value...)`, subsystem via `log.AttrSub`, level from `--loglevel` (default `info`; `EnableDebug` raises it to `debug` unless the flag is set), format `text` or `json` (`--logformat`). `log.Enabled(log.LevelDebug)` gates debug work on hot paths; do not build arguments for a disabled level. Library output (`github.com/anacrolix/log`: client, DHT, DLNA) is bridged in `server/log/anacrolix.go`, and `bt.config.Logger` is `log.LibraryLogger()`. Recovered panics go through `log.Panic` (stack). The log file rotates to `<file>.1..N` (`--logmaxsize`, `--logkeep`). There is no event bus. Do not add `TLogln` or stdlib `log.Print*` calls.
 
 ## Tests
 

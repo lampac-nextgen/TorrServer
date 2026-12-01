@@ -78,7 +78,7 @@ func startSnake(c tele.Context, hash string, cols, rows int) error {
 	if err != nil {
 		return err
 	}
-	log.TLogln("tg snake sent", logUserID(uid), logSafeStr(st.Torrent.Title, 40), hash)
+	log.Info("Snake sent", log.AttrSub, "tgbot", "user", logUserID(uid), "title", logSafeStr(st.Torrent.Title, 40), "hash", hash)
 	go snakeRefreshLoop(c.Bot(), msg, hash, uid, cols, rows)
 	return nil
 }
@@ -368,7 +368,7 @@ func snakeRefreshLoop(api tele.API, msg *tele.Message, hash string, uid int64, c
 				if strings.Contains(errStr, "message to edit not found") {
 					return
 				}
-				log.TLogln("tg snake refresh err", err)
+				log.Warn("Snake refresh failed", log.AttrSub, "tgbot", "err", err)
 				return
 			}
 		}
@@ -419,7 +419,7 @@ func callbackSnakeStop(c tele.Context, data string) error {
 	hash, cols, rows := parseSnakeData(data)
 	if hash != "" {
 		if t := torr.GetTorrent(hash); t != nil {
-			log.TLogln("tg snake stop", logUserID(uid), logSafeStr(torrentTitle(t), 40), hash)
+			log.Info("Snake stop", log.AttrSub, "tgbot", "user", logUserID(uid), "title", logSafeStr(torrentTitle(t), 40), "hash", hash)
 		}
 	}
 	if c.Callback().Message != nil {

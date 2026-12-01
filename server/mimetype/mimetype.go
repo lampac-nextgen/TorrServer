@@ -1,12 +1,13 @@
 package mimetype
 
 import (
-	"log"
 	"mime"
 	"net/http"
 	"os"
 	"path"
 	"strings"
+
+	tlog "server/log"
 )
 
 func init() {
@@ -57,7 +58,7 @@ func init() {
 		}
 	}
 	if err := mime.AddExtensionType(".rmvb", "application/vnd.rn-realmedia-vbr"); err != nil {
-		log.Printf("Could not register application/vnd.rn-realmedia-vbr MIME type: %s", err)
+		tlog.Warn("Could not register the application/vnd.rn-realmedia-vbr MIME type", tlog.AttrSub, "mimetype", "err", err)
 	}
 }
 

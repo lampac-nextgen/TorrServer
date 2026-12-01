@@ -1,7 +1,9 @@
 package log
 
 import (
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -51,5 +53,23 @@ func TestCloseSharedLogPathOnce(t *testing.T) {
 
 	if logFile != nil || webLogFile != nil || webLog != nil {
 		t.Fatal("expected log handles to be cleared after Close")
+	}
+}
+
+func TestInitWithKeepsLoggingAcrossReinit(t *testing.T) {
+	withRestoredStdio(t)
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a.log"), filepath.Join(dir, "b.log")
+	t.Cleanup(Close)
+	InitWith(Options{Path: a})
+	Info("first")
+	InitWith(Options{Path: b})
+	Info("second")
+	Close()
+	if d, _ := os.ReadFile(a); !strings.Contains(string(d), "first") {
+		t.Errorf("a.log: %q", d)
+	}
+	if d, _ := os.ReadFile(b); !strings.Contains(string(d), "second") {
+		t.Errorf("b.log: %q", d)
 	}
 }

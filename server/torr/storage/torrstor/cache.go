@@ -45,6 +45,8 @@ type Cache struct {
 	muReaders sync.Mutex
 
 	isClosed atomic.Bool
+	// createdAt is set by Init; Close reports how long the cache lived.
+	createdAt time.Time
 	// stopWatch wakes priorityWatchdog. A 5s sleep survived Close and kept one
 	// goroutine per dropped torrent.
 	stopWatch chan struct{}
@@ -67,7 +69,7 @@ func NewCache(capacity int64, storage *Storage) *Cache {
 }
 
 func (c *Cache) Init(info *metainfo.Info, hash metainfo.Hash) {
-	log.TLogln("Create cache for:", info.Name, hash.HexString())
+	log.Info("Create cache", log.AttrSub, "cache", "name", info.Name, "hash", hash.HexString())
 	if c.capacity == 0 {
 		c.capacity = info.PieceLength * 4
 	}
@@ -76,12 +78,13 @@ func (c *Cache) Init(info *metainfo.Info, hash metainfo.Hash) {
 	c.pieceCount = info.NumPieces()
 	c.totalLength = info.TotalLength()
 	c.hash = hash
+	c.createdAt = time.Now()
 
 	if settings.BTsets.UseDisk {
 		name := filepath.Join(settings.BTsets.TorrentsSavePath, hash.HexString())
 		err := os.MkdirAll(name, 0o777)
 		if err != nil {
-			log.TLogln("Error create dir:", err)
+			log.Error("Create cache dir failed", log.AttrSub, "cache", "err", err)
 		}
 	}
 
@@ -206,9 +209,9 @@ func (c *Cache) Close() error {
 	}
 	c.stopWatchdog()
 	if tor := c.torrentPtr(); tor != nil {
-		log.TLogln("Close cache for:", tor.Name(), c.hash)
+		log.Info("Close cache", log.AttrSub, "cache", "name", tor.Name(), "hash", c.hash, "age", c.age(), "filled", c.filled.Load())
 	} else {
-		log.TLogln("Close cache for:", c.hash)
+		log.Info("Close cache", log.AttrSub, "cache", "hash", c.hash, "age", c.age(), "filled", c.filled.Load())
 	}
 
 	c.storage.removeCache(c.hash)
@@ -745,4 +748,12 @@ func (c *Cache) IsClosed() bool {
 		return true
 	}
 	return c.isClosed.Load()
+}
+
+// age is how long the cache has lived, in whole seconds; 0 before Init.
+func (c *Cache) age() time.Duration {
+	if c.createdAt.IsZero() {
+		return 0
+	}
+	return time.Since(c.createdAt).Truncate(time.Second)
 }

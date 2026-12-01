@@ -10,7 +10,7 @@ import (
 
 func FuseAutoMount() {
 	if settings.Args != nil && settings.Args.FusePath != "" {
-		log.TLogln("iOS does not support FUSE")
+		log.Info("iOS does not support FUSE", log.AttrSub, "fuse")
 	}
 }
 

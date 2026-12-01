@@ -89,7 +89,7 @@ func run(ctx context.Context, probe func(context.Context) (*goffprobe.ProbeData,
 		return nil, err
 	}
 	if err := acquireProbe(ctx); err != nil {
-		log.TLogln("ffprobe: canceled waiting for a probe slot:", err)
+		log.Warn("Canceled waiting for a probe slot", log.AttrSub, "ffprobe", "err", err)
 		return nil, err
 	}
 	defer func() { <-probeSlots }()
@@ -100,7 +100,7 @@ func run(ctx context.Context, probe func(context.Context) (*goffprobe.ProbeData,
 	defer noteInFlight(-1)
 	data, err := probe(ctx)
 	if err != nil {
-		log.TLogln("ffprobe:", err)
+		log.Warn("ffprobe failed", log.AttrSub, "ffprobe", "err", err)
 	}
 	return data, err
 }
@@ -111,7 +111,7 @@ func acquireProbe(ctx context.Context) error {
 		return nil
 	default:
 	}
-	log.TLogln("ffprobe: concurrency limit reached, waiting")
+	log.Debug("Concurrency limit reached, waiting for a probe slot", log.AttrSub, "ffprobe")
 	select {
 	case probeSlots <- struct{}{}:
 		return nil

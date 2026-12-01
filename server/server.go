@@ -36,17 +36,17 @@ func Start() error {
 			dbSSlPort := strconv.Itoa(settings.BTsets.SslPort)
 			if dbSSlPort != "0" {
 				settings.Args.SslPort = dbSSlPort
-				log.TLogln("HTTPS port", dbSSlPort, "(from settings; override with --sslport)")
+				log.Info("HTTPS port from settings (override with --sslport)", log.AttrSub, "server", "port", dbSSlPort)
 			} else {
 				settings.Args.SslPort = settings.DefaultSslPort
-				log.TLogln("HTTPS port", settings.DefaultSslPort, "(default)")
+				log.Info("HTTPS port is the default", log.AttrSub, "server", "port", settings.DefaultSslPort)
 			}
 		} else { // store ssl port from params to DB
 			dbSSlPort, err := strconv.Atoi(settings.Args.SslPort)
 			if err == nil {
 				settings.BTsets.SslPort = dbSSlPort
 			}
-			log.TLogln("HTTPS port", settings.Args.SslPort, "(from --sslport, saved to settings)")
+			log.Info("HTTPS port from --sslport, saved to settings", log.AttrSub, "server", "port", settings.Args.SslPort)
 		}
 		// check if ssl cert and key files exist
 		if settings.Args.SslCert != "" && settings.Args.SslKey != "" {
@@ -54,10 +54,10 @@ func Start() error {
 			settings.BTsets.SslCert = settings.Args.SslCert
 			settings.BTsets.SslKey = settings.Args.SslKey
 		}
-		log.TLogln("Check web ssl port", settings.Args.SslPort)
+		log.Debug("Check web ssl port", log.AttrSub, "server", "port", settings.Args.SslPort)
 		if err := netbind.CheckPort(settings.Args.IPs, settings.Args.SslPort); err != nil {
 			msg := fmt.Sprintf("port %s already in use! Please set different ssl port for HTTPS", settings.Args.SslPort)
-			log.TLogln(msg)
+			log.Error(msg, log.AttrSub, "server")
 			return errors.New(msg)
 		}
 	}
@@ -68,10 +68,10 @@ func Start() error {
 
 	// --https-only never opens the HTTP port, so it doesn't have to be free
 	if settings.HTTPEnabled() {
-		log.TLogln("Check web port", settings.Args.Port, "on", netbind.Normalize(settings.Args.IPs))
+		log.Debug("Check web port", log.AttrSub, "server", "port", settings.Args.Port, "ips", netbind.Normalize(settings.Args.IPs))
 		if err := netbind.CheckPort(settings.Args.IPs, settings.Args.Port); err != nil {
 			msg := fmt.Sprintf("cannot bind HTTP port %s: %v", settings.Args.Port, err)
-			log.TLogln(msg)
+			log.Error(msg, log.AttrSub, "server")
 			return errors.New(msg)
 		}
 	}
@@ -84,7 +84,7 @@ func Start() error {
 
 	if settings.Args.TGToken != "" {
 		if err := tgbot.Start(settings.Args.TGToken); err != nil {
-			log.TLogln("tg bot start failed", err)
+			log.Error("tg bot start failed", log.AttrSub, "server", "err", err)
 		}
 	}
 	return web.Start()
@@ -97,12 +97,13 @@ func cleanCache() {
 
 	dirs, err := os.ReadDir(settings.BTsets.TorrentsSavePath)
 	if err != nil {
+		log.Debug("Cannot read the cache directory", log.AttrSub, "server", "path", settings.BTsets.TorrentsSavePath, "err", err)
 		return
 	}
 
 	torrs := settings.ListTorrent()
 
-	log.TLogln("Remove unused cache in dir:", settings.BTsets.TorrentsSavePath)
+	log.Info("Remove unused cache in dir", log.AttrSub, "server", "path", settings.BTsets.TorrentsSavePath)
 	keep := map[string]bool{}
 	for _, d := range dirs {
 		// Only cache folders: a directory named after an info hash. Checking the length
@@ -122,13 +123,13 @@ func cleanCache() {
 			}
 			for hash, del := range keep {
 				if del && hash == d.Name() {
-					log.TLogln("Remove unused cache:", d.Name())
+					log.Info("Remove unused cache", log.AttrSub, "server", "name", d.Name())
 					removeAllFiles(filepath.Join(settings.BTsets.TorrentsSavePath, d.Name()))
 				}
 			}
 		} else {
 			if d.IsDir() {
-				log.TLogln("Remove unused cache:", d.Name())
+				log.Info("Remove unused cache", log.AttrSub, "server", "name", d.Name())
 				removeAllFiles(filepath.Join(settings.BTsets.TorrentsSavePath, d.Name()))
 			}
 		}

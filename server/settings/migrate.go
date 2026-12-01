@@ -35,7 +35,7 @@ func MigrateTorrents() {
 
 	db, err := bolt.Open(filepath.Join(Path, "torrserver.db"), 0o666, &bolt.Options{Timeout: 5 * time.Second})
 	if err != nil {
-		log.TLogln("MigrateTorrents", err)
+		log.Error("MigrateTorrents", log.AttrSub, "settings", "err", err)
 		return
 	}
 
@@ -85,6 +85,7 @@ func MigrateTorrents() {
 		for _, torr := range torrs {
 			spec, err := utils.ParseLink(torr.Magnet)
 			if err != nil {
+				log.Warn("Legacy torrent skipped: unreadable magnet", log.AttrSub, "settings", "name", torr.Name, "err", err)
 				continue
 			}
 
@@ -92,7 +93,7 @@ func MigrateTorrents() {
 			if len(spec.DisplayName) > len(title) {
 				title = spec.DisplayName
 			}
-			log.TLogln("Migrate torrent", torr.Name, torr.Hash, torr.Size)
+			log.Info("Migrate torrent", log.AttrSub, "settings", "name", torr.Name, "hash", torr.Hash, "size", torr.Size)
 			AddTorrent(&TorrentDB{
 				TorrentSpec: spec,
 				Title:       title,
@@ -111,7 +112,7 @@ func MigrateSettingsToJson(bboltDB, jsonDB TorrServerDB) error {
 	// }
 	migrated, err := MigrateSingle(bboltDB, jsonDB, "Settings", "BitTorr")
 	if migrated {
-		log.TLogln("Settings migrated from BBolt to JSON")
+		log.Info("Settings migrated from BBolt to JSON", log.AttrSub, "settings")
 	}
 	return err
 }
@@ -123,7 +124,7 @@ func MigrateSettingsFromJson(jsonDB, bboltDB TorrServerDB) error {
 	// }
 	migrated, err := MigrateSingle(jsonDB, bboltDB, "Settings", "BitTorr")
 	if migrated {
-		log.TLogln("Settings migrated from JSON to BBolt")
+		log.Info("Settings migrated from JSON to BBolt", log.AttrSub, "settings")
 	}
 	return err
 }
@@ -131,14 +132,14 @@ func MigrateSettingsFromJson(jsonDB, bboltDB TorrServerDB) error {
 // MigrateViewedToJson migrates Viewed data from BBolt to JSON
 func MigrateViewedToJson(bboltDB, jsonDB TorrServerDB) error {
 	migrated, skipped, err := MigrateAll(bboltDB, jsonDB, "Viewed")
-	log.TLogln(fmt.Sprintf("Viewed->JSON: %d migrated, %d skipped", migrated, skipped))
+	log.Info("Viewed migrated", log.AttrSub, "settings", "to", "JSON", "migrated", migrated, "skipped", skipped)
 	return err
 }
 
 // MigrateViewedFromJson migrates Viewed data from JSON to BBolt
 func MigrateViewedFromJson(jsonDB, bboltDB TorrServerDB) error {
 	migrated, skipped, err := MigrateAll(jsonDB, bboltDB, "Viewed")
-	log.TLogln(fmt.Sprintf("Viewed->BBolt: %d migrated, %d skipped", migrated, skipped))
+	log.Info("Viewed migrated", log.AttrSub, "settings", "to", "BBolt", "migrated", migrated, "skipped", skipped)
 	return err
 }
 
@@ -148,7 +149,7 @@ func MigrateSingle(source, target TorrServerDB, xpath, name string) (bool, error
 	sourceData := source.Get(xpath, name)
 	if sourceData == nil {
 		if IsDebug() {
-			log.TLogln(fmt.Sprintf("No data to migrate for %s/%s", xpath, name))
+			log.Debug("No data to migrate", log.AttrSub, "settings", "bucket", xpath, "name", name)
 		}
 		return false, nil
 	}
@@ -158,7 +159,7 @@ func MigrateSingle(source, target TorrServerDB, xpath, name string) (bool, error
 		// Check if already identical
 		if equal, err := isByteArraysEqualJson(sourceData, targetData); err == nil && equal {
 			if IsDebug() {
-				log.TLogln(fmt.Sprintf("Skipping %s/%s (already identical)", xpath, name))
+				log.Debug("Skipping, already identical", log.AttrSub, "settings", "bucket", xpath, "name", name)
 			}
 			return false, nil
 		}
@@ -167,7 +168,7 @@ func MigrateSingle(source, target TorrServerDB, xpath, name string) (bool, error
 	// Perform migration
 	target.Set(xpath, name, sourceData)
 	if IsDebug() {
-		log.TLogln(fmt.Sprintf("Migrating %s/%s", xpath, name))
+		log.Debug("Migrating", log.AttrSub, "settings", "bucket", xpath, "name", name)
 	}
 
 	// Verify migration
@@ -175,7 +176,7 @@ func MigrateSingle(source, target TorrServerDB, xpath, name string) (bool, error
 		return false, fmt.Errorf("migration verification failed for %s/%s: %w", xpath, name, err)
 	}
 	if IsDebug() {
-		log.TLogln(fmt.Sprintf("Successfully migrated %s/%s", xpath, name))
+		log.Debug("Migrated", log.AttrSub, "settings", "bucket", xpath, "name", name)
 	}
 	return true, nil
 }
@@ -186,7 +187,7 @@ func MigrateAll(source, target TorrServerDB, xpath string) (int, int, error) {
 	names := source.List(xpath)
 	if len(names) == 0 {
 		if IsDebug() {
-			log.TLogln(fmt.Sprintf("No entries to migrate for %s", xpath))
+			log.Debug("No entries to migrate", log.AttrSub, "settings", "bucket", xpath)
 		}
 		return 0, 0, nil
 	}
@@ -195,15 +196,14 @@ func MigrateAll(source, target TorrServerDB, xpath string) (int, int, error) {
 	skippedCount := 0
 	var firstError error
 	if IsDebug() {
-		log.TLogln(fmt.Sprintf("Starting migration of %d %s entries", len(names), xpath))
+		log.Debug("Starting migration", log.AttrSub, "settings", "bucket", xpath, "entries", len(names))
 	}
 	for i, name := range names {
 		sourceData := source.Get(xpath, name)
 		if sourceData == nil {
 			skippedCount++
 			if IsDebug() {
-				log.TLogln(fmt.Sprintf("[%d/%d] Skipping %s/%s (no data in source)",
-					i+1, len(names), xpath, name))
+				log.Debug("Skipping, no data in source", log.AttrSub, "settings", "bucket", xpath, "name", name, "n", i+1, "of", len(names))
 			}
 			continue
 		}
@@ -214,8 +214,7 @@ func MigrateAll(source, target TorrServerDB, xpath string) (int, int, error) {
 			// if equal, err := isByteArraysEqualJson(sourceData, targetData); err == nil && equal {
 			skippedCount++
 			if IsDebug() {
-				log.TLogln(fmt.Sprintf("[%d/%d] Skipping %s/%s (already exists)",
-					i+1, len(names), xpath, name))
+				log.Debug("Skipping, already exists", log.AttrSub, "settings", "bucket", xpath, "name", name, "n", i+1, "of", len(names))
 			}
 			continue // уже есть в target — пропускаем, не перезаписываем
 			// }
@@ -226,16 +225,14 @@ func MigrateAll(source, target TorrServerDB, xpath string) (int, int, error) {
 
 		// Verify migration
 		if err := verifyMigration(source, target, xpath, name, sourceData); err != nil {
-			log.TLogln(fmt.Sprintf("[%d/%d] Migration failed for %s/%s: %v",
-				i+1, len(names), xpath, name, err))
+			log.Error("Migration failed", log.AttrSub, "settings", "bucket", xpath, "name", name, "n", i+1, "of", len(names), "err", err)
 			if firstError == nil {
 				firstError = err
 			}
 		} else {
 			migratedCount++
 			if IsDebug() {
-				log.TLogln(fmt.Sprintf("[%d/%d] Successfully migrated %s/%s",
-					i+1, len(names), xpath, name))
+				log.Debug("Migrated", log.AttrSub, "settings", "bucket", xpath, "name", name, "n", i+1, "of", len(names))
 			}
 		}
 	}
@@ -245,8 +242,11 @@ func MigrateAll(source, target TorrServerDB, xpath string) (int, int, error) {
 	if firstError != nil {
 		summary += fmt.Sprintf(", 1+ errors (first: %v)", firstError)
 	}
-	if IsDebug() {
-		log.TLogln(summary)
+	if firstError != nil {
+		log.Warn("Migration finished with errors", log.AttrSub, "settings", "bucket", xpath,
+			"migrated", migratedCount, "skipped", skippedCount, "err", firstError)
+	} else if IsDebug() {
+		log.Debug(summary, log.AttrSub, "settings")
 	}
 
 	return migratedCount, skippedCount, firstError
@@ -351,7 +351,7 @@ func verifyMigration(source, target TorrServerDB, xpath, name string, originalDa
 		return fmt.Errorf("data mismatch after migration for %s/%s", xpath, name)
 	}
 	if IsDebug() {
-		log.TLogln(fmt.Sprintf("Verified migration of %s/%s", xpath, name))
+		log.Debug("Verified migration", log.AttrSub, "settings", "bucket", xpath, "name", name)
 	}
 	return nil
 }

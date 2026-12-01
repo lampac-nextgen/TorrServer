@@ -36,16 +36,16 @@ func newTelegramHTTPClient() *http.Client {
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
-		log.TLogln("tg cfg Socks5 parse err, using direct", err)
+		log.Warn("SOCKS5 proxy URL does not parse, connecting directly", log.AttrSub, "tgbot", "err", err)
 		return client(nil)
 	}
 	if u.Scheme != "socks5" {
-		log.TLogln("tg cfg Socks5: only socks5 is supported, got", u.Scheme)
+		log.Warn("Only socks5 proxies are supported", log.AttrSub, "tgbot", "scheme", u.Scheme)
 		return client(nil)
 	}
 	proxyHost := u.Host
 	if proxyHost == "" {
-		log.TLogln("tg cfg Socks5: empty host, using direct")
+		log.Warn("SOCKS5 proxy has no host, connecting directly", log.AttrSub, "tgbot")
 		return client(nil)
 	}
 	var auth *proxy.Auth
@@ -55,10 +55,10 @@ func newTelegramHTTPClient() *http.Client {
 	}
 	socksDial, err := proxy.SOCKS5("tcp", proxyHost, auth, proxy.Direct)
 	if err != nil {
-		log.TLogln("tg socks5 dialer err, using direct", err)
+		log.Warn("SOCKS5 dialer failed, connecting directly", log.AttrSub, "tgbot", "err", err)
 		return client(nil)
 	}
-	log.TLogln("tg using SOCKS5 proxy", proxyHost)
+	log.Info("Using SOCKS5 proxy", log.AttrSub, "tgbot", "host", proxyHost)
 	transport := &http.Transport{
 		Proxy: nil, // respect explicit socks only, not HTTP_PROXY, for this client
 		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
@@ -90,27 +90,28 @@ func Start(token string) error {
 		Client:    httpClient,
 	}
 
-	log.TLogln("tg bot starting")
+	log.Info("Bot starting", log.AttrSub, "tgbot")
 
 	b, err := tele.NewBot(pref)
 	if err != nil {
-		log.TLogln("tg bot start err", err)
+		log.Warn("Bot start failed", log.AttrSub, "tgbot", "err", err)
 		return err
 	}
 
 	if b.Me != nil {
 		botUsername = b.Me.Username
+		log.Info("Bot started", log.AttrSub, "tgbot", "username", botUsername)
 	}
 
 	if err := b.RemoveWebhook(); err != nil {
-		log.TLogln("tg deleteWebhook", err)
+		log.Warn("DeleteWebhook failed", log.AttrSub, "tgbot", "err", err)
 	}
 
 	up.TrFunc = tr
 	up.EscapeFunc = escapeHtml
 
 	if err := setBotCommands(b); err != nil {
-		log.TLogln("tg setcmd err", err)
+		log.Warn("Setcmd failed", log.AttrSub, "tgbot", "err", err)
 	}
 	setBotProfile(b)
 
@@ -130,11 +131,11 @@ func Start(token string) error {
 			}
 			if c.Message() != nil && c.Message().Text != "" {
 				cmd := logSafeStr(c.Message().Text, 60)
-				log.TLogln("tg cmd", logUser(c.Sender()), cmd)
+				log.Info("Command", log.AttrSub, "tgbot", "user", logUser(c.Sender()), "cmd", cmd)
 			}
 			err := next(c)
 			if err != nil {
-				log.TLogln("tg cmd err", logUser(c.Sender()), err)
+				log.Warn("Command failed", log.AttrSub, "tgbot", "user", logUser(c.Sender()), "err", err)
 			}
 			return err
 		}
@@ -286,11 +287,11 @@ func Start(token string) error {
 				cbInfo += " " + args[1]
 			}
 			cbInfo = logSafeStr(cbInfo, 80)
-			log.TLogln("tg cb", logUser(c.Sender()), cbInfo)
+			log.Debug("Callback", log.AttrSub, "tgbot", "user", logUser(c.Sender()), "data", cbInfo)
 		}
 		err := handleCallback(c)
 		if err != nil && len(args) > 0 {
-			log.TLogln("tg cb err", logUser(c.Sender()), logSafeStr(args[0], 40), err)
+			log.Warn("Callback failed", log.AttrSub, "tgbot", "user", logUser(c.Sender()), "action", logSafeStr(args[0], 40), "err", err)
 		}
 		return err
 	})
@@ -352,10 +353,10 @@ func setBotProfile(b *tele.Bot) {
 			desc = trLang(LangEN, "bot_desc")
 		}
 		if err := b.SetMyShortDescription(short, lang); err != nil {
-			log.TLogln("tg SetMyShortDescription", lang, err)
+			log.Warn("SetMyShortDescription failed", log.AttrSub, "tgbot", "lang", lang, "err", err)
 		}
 		if err := b.SetMyDescription(desc, lang); err != nil {
-			log.TLogln("tg SetMyDescription", lang, err)
+			log.Warn("SetMyDescription failed", log.AttrSub, "tgbot", "lang", lang, "err", err)
 		}
 	}
 }

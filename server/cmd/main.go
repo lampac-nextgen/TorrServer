@@ -41,6 +41,10 @@ type args struct {
 	Path        string   `arg:"-d" help:"database and config dir path"`
 	LogPath     string   `arg:"-l" help:"server log file path"`
 	WebLogPath  string   `arg:"-w" help:"web access log file path"`
+	LogLevel    string   `arg:"--loglevel" help:"log level: debug, info, warn, error or none (default info; the EnableDebug setting raises it to debug when this is not set)"`
+	LogFormat   string   `arg:"--logformat" help:"log format: text or json (default text)"`
+	LogMaxSize  int      `arg:"--logmaxsize" help:"rotate the log files at this size in MiB (default 50)"`
+	LogKeep     int      `arg:"--logkeep" help:"rotated log files to keep next to the live one (default 3)"`
 	RDB         bool     `arg:"-r" help:"start in read-only DB mode"`
 	HttpAuth    bool     `arg:"-a" help:"enable http auth on all requests"`
 	DontKill    bool     `arg:"-k" help:"don't kill server on signal"`
@@ -109,18 +113,23 @@ func run(argv []string) int {
 
 	settings.Path = params.Path
 	settings.HttpAuth = params.HttpAuth
-	log.Init(params.LogPath, params.WebLogPath)
+	logOpts, err := logOptions(params)
+	if err != nil {
+		_, _ = fmt.Fprintln(os.Stdout, "error:", err)
+		return 2
+	}
+	log.InitWith(logOpts)
 
-	log.TLogln("=========== START ===========")
-	log.TLogln("TorrServer", version.Version+",", runtime.Version()+",", "CPU Num:", runtime.NumCPU())
+	log.Info("=========== START ===========", log.AttrSub, "main")
+	log.Info("TorrServer", log.AttrSub, "main", "version", version.Version, "go", runtime.Version(), "cpus", runtime.NumCPU())
 	if msg := configureCARoots(); msg != "" {
-		log.TLogln(msg)
+		log.Info(msg, log.AttrSub, "main")
 	}
 	if params.HttpAuth {
-		log.TLogln("Use HTTP Auth file", settings.Path+"/accs.db")
+		log.Info("Use HTTP Auth file", log.AttrSub, "main", "path", settings.Path+"/accs.db")
 	}
 	if params.RDB {
-		log.TLogln("Running in Read-only DB mode!")
+		log.Warn("Running in Read-only DB mode!", log.AttrSub, "main")
 	}
 	docs.SwaggerInfo.Version = version.Version
 
@@ -181,7 +190,7 @@ func run(argv []string) int {
 		params.ProxyMode = "tracker" // default
 	}
 	if params.ProxyMode != "" && params.ProxyMode != "tracker" && params.ProxyMode != "peers" && params.ProxyMode != "full" {
-		log.TLogln("Invalid proxy mode, using default 'tracker'")
+		log.Warn("Invalid proxy mode, using default 'tracker'", log.AttrSub, "main")
 		params.ProxyMode = "tracker"
 	}
 
@@ -190,35 +199,41 @@ func run(argv []string) int {
 	if params.Pprof {
 		runtime.SetBlockProfileRate(1)
 		runtime.SetMutexProfileFraction(5)
-		log.TLogln("pprof enabled at /debug/pprof/")
+		log.Info("pprof enabled at /debug/pprof/", log.AttrSub, "main")
 	}
 
 	if params.ProxyURL != "" {
-		log.TLogln("Proxy configured from CLI:", params.ProxyURL, "mode:", settings.Args.ProxyMode)
+		log.Info("Proxy configured from CLI", log.AttrSub, "main", "url", log.SafeURL(params.ProxyURL), "mode", settings.Args.ProxyMode)
 	}
 
 	if params.ForceHTTPS && !params.Ssl {
-		log.TLogln("Error: --force-https requires --ssl")
+		log.Error("--force-https requires --ssl", log.AttrSub, "main")
 		return 1
 	}
 	if params.HTTPSOnly && !params.Ssl {
-		log.TLogln("Error: --https-only requires --ssl")
+		log.Error("--https-only requires --ssl", log.AttrSub, "main")
 		return 1
 	}
 	if params.HTTPSOnly && params.HTTPMedia {
-		log.TLogln("Error: --https-only and --http-media can't be combined (--https-only doesn't open the HTTP port)")
+		log.Error("--https-only and --http-media can't be combined (--https-only doesn't open the HTTP port)", log.AttrSub, "main")
 		return 1
 	}
 	if params.HTTPMedia && !params.ForceHTTPS {
-		log.TLogln("Error: --http-media requires --force-https (without it, media is already served over HTTP)")
+		log.Error("--http-media requires --force-https (without it, media is already served over HTTP)", log.AttrSub, "main")
 		return 1
 	}
 
+	log.Info("Configuration", append([]any{log.AttrSub, "main"}, startupConfig(params)...)...)
+
 	if err := server.Start(); err != nil {
-		log.TLogln(err)
+		log.Error("Server start failed", log.AttrSub, "main", "err", err)
 		return 1
 	}
-	log.TLogln(server.WaitServer())
+	if msg := server.WaitServer(); msg != "" {
+		log.Error("Server stopped with an error", log.AttrSub, "main", "err", msg)
+	} else {
+		log.Info("Server stopped", log.AttrSub, "main")
+	}
 	log.Close()
 	time.Sleep(time.Second * 3)
 	return 0
@@ -234,14 +249,14 @@ func watchDir(dir string, stop <-chan struct{}) {
 
 	watcher, err := fsnotify.NewWatcher() // Create a new filesystem watcher (event-based instead of polling).
 	if err != nil {
-		log.TLogln("Error creating watcher:", err)
+		log.Error("Watcher create failed", log.AttrSub, "main", "err", err)
 		return
 	}
 	defer func() { _ = watcher.Close() }()
 
 	err = watcher.Add(path) // Add target directory to watcher to receive filesystem events.
 	if err != nil {
-		log.TLogln("Error adding directory to watcher:", err)
+		log.Error("Watcher add directory failed", log.AttrSub, "main", "err", err)
 		return
 	}
 
@@ -263,7 +278,7 @@ func watchDir(dir string, stop <-chan struct{}) {
 			func() { // Open an anonymous function to isolate processing context per file.
 				defer func() { // Deferred execution of a safety function that always runs at the end (even in case of panic).
 					if r := recover(); r != nil { // Catch critical runtime errors (panic) during torrent processing.
-						log.TLogln("Recovered from panic in watchTDir:", r) // Log recovered panic to prevent full service crash.
+						log.With(log.AttrSub, "watchdir", "file", event.Name).Panic("Recovered from panic in watchTDir", r) // Log the panic with its stack to prevent full service crash.
 					}
 				}()
 
@@ -274,18 +289,18 @@ func watchDir(dir string, stop <-chan struct{}) {
 
 				sp, err := utils.OpenTorrentFile(filename) // Parse the torrent file: read Bencode structure and extract metadata.
 				if err != nil {
-					log.TLogln("Error parse file name:", err)
+					log.Error("Torrent file name parse failed", log.AttrSub, "main", "err", err)
 					return
 				}
 
 				tor, err := torr.AddTorrent(sp, "", "", "", "") // Add parsed torrent specification into active torrent engine.
 				if err != nil {
-					log.TLogln("Error parse torrent file:", err)
+					log.Error("Torrent file parse failed", log.AttrSub, "main", "err", err)
 					return
 				}
 
 				if !tor.GotInfo() { // Check whether torrent metadata (info section) is available.
-					log.TLogln("Error get info from torrent") // If metadata is missing, log error and skip processing.
+					log.Error("Torrent file has no metadata", log.AttrSub, "main") // If metadata is missing, log error and skip processing.
 					return
 				}
 
@@ -299,7 +314,7 @@ func watchDir(dir string, stop <-chan struct{}) {
 				// Safely remove the original torrent file before writing to database.
 				// This prevents reprocessing in case of repeated filesystem events.
 				if err := os.Remove(filename); err != nil {
-					log.TLogln("Error removing torrent file:", err)
+					log.Error("Torrent file remove failed", log.AttrSub, "main", "err", err)
 				}
 			}()
 
@@ -308,7 +323,7 @@ func watchDir(dir string, stop <-chan struct{}) {
 				return
 			}
 			// Log filesystem watcher errors
-			log.TLogln("Watcher error:", err)
+			log.Error("Watcher error", log.AttrSub, "main", "err", err)
 		}
 	}
 }
@@ -369,10 +384,10 @@ func NewDNSChecker(config DNSConfig) *DNSChecker {
 func (d *DNSChecker) CheckAndResolve() *net.Resolver {
 	// Test system DNS first
 	if d.testSystemDNS() {
-		log.TLogln("System DNS check passed")
+		log.Info("System DNS check passed", log.AttrSub, "dns")
 		return net.DefaultResolver
 	}
-	log.TLogln("System DNS check failed, using custom resolver")
+	log.Warn("System DNS check failed, using custom resolver", log.AttrSub, "dns")
 	d.initCustomResolver()
 	return d.customResolver
 }
@@ -384,19 +399,19 @@ func (d *DNSChecker) testSystemDNS() bool {
 
 	addrs, err := net.DefaultResolver.LookupHost(ctx, "themoviedb.org")
 	if err != nil {
-		log.TLogln("DNS lookup error:", err)
+		log.Error("DNS lookup error", log.AttrSub, "dns", "err", err)
 		return false
 	}
 
 	if len(addrs) == 0 {
-		log.TLogln("DNS lookup returned no addresses")
+		log.Info("DNS lookup returned no addresses", log.AttrSub, "dns")
 		return false
 	}
 
 	// Check for suspicious addresses (DNS hijacking/pollution)
 	for _, addr := range addrs {
 		if isSuspiciousAddress(addr) {
-			log.TLogln("Suspicious DNS address detected:", addr)
+			log.Warn("Suspicious DNS address detected", log.AttrSub, "dns", "addr", addr)
 			return false
 		}
 	}
@@ -435,11 +450,11 @@ var literalAddrResolver = &net.Resolver{}
 func (d *DNSChecker) initCustomResolver() {
 	server := d.pickServer()
 	if server == "" {
-		log.TLogln("No DNS server from the list answered, keeping system resolver")
+		log.Info("No DNS server from the list answered, keeping system resolver", log.AttrSub, "dns")
 		d.customResolver = net.DefaultResolver
 		return
 	}
-	log.TLogln("Using DNS server:", server)
+	log.Info("Using DNS server", log.AttrSub, "dns", "server", server)
 
 	d.customResolver = &net.Resolver{
 		PreferGo: true, // Use Go's DNS implementation
@@ -481,7 +496,7 @@ func (d *DNSChecker) LookupHostWithFallback(host string) ([]string, error) {
 	if err != nil {
 		// If using system DNS fails, try custom resolver
 		if !d.useFallback && d.customResolver != nil {
-			log.TLogln("System DNS failed, trying custom resolver")
+			log.Error("System DNS failed, trying custom resolver", log.AttrSub, "dns")
 			addrs, err = d.customResolver.LookupHost(ctx, host)
 		}
 	}
@@ -548,9 +563,9 @@ func dnsResolve() {
 
 	addrs, err := resolver.LookupHost(ctx, "themoviedb.org")
 	if err != nil {
-		log.TLogln("DNS resolution test failed:", err)
+		log.Error("DNS resolution test failed", log.AttrSub, "dns", "err", err)
 	} else {
-		log.TLogln("DNS resolution successful, addresses:", addrs)
+		log.Info("DNS resolution successful", log.AttrSub, "dns", "addrs", addrs)
 	}
 }
 
@@ -592,7 +607,67 @@ func (d *DNSChecker) pickServer() string {
 	}
 }
 
+// logOptions turns the log flags into logger options. The level is pinned only
+// when the user set it, so the EnableDebug setting can still raise it otherwise.
+func logOptions(p args) (log.Options, error) {
+	level, err := log.ParseLevel(p.LogLevel)
+	if err != nil {
+		return log.Options{}, err
+	}
+	format, err := log.ParseFormat(p.LogFormat)
+	if err != nil {
+		return log.Options{}, err
+	}
+	if p.LogMaxSize < 0 || p.LogKeep < 0 {
+		return log.Options{}, fmt.Errorf("--logmaxsize and --logkeep must not be negative")
+	}
+	return log.Options{
+		Path:    p.LogPath,
+		WebPath: p.WebLogPath,
+		Level:   level,
+		Pinned:  strings.TrimSpace(p.LogLevel) != "",
+		Format:  format,
+		MaxSize: int64(p.LogMaxSize) << 20,
+		Keep:    p.LogKeep,
+	}, nil
+}
+
 // execArgs maps the parsed command line to the process-wide settings.
+// startupConfig is the launch configuration as log fields: where data and logs live,
+// which ports and listeners are on and which optional parts are enabled. Paths and flags
+// only; the Telegram token, proxy credentials and certificate keys are not included.
+func startupConfig(p args) []any {
+	logFile := p.LogPath
+	if logFile == "" {
+		logFile = "stderr"
+	}
+	out := []any{
+		"data_dir", p.Path, "log_file", logFile,
+		"log_level", strings.ToLower(strings.TrimSpace(log.LevelName(log.GetLevel()))), "log_format", log.CurrentFormat().String(),
+		"web_log", p.WebLogPath != "",
+		"port", p.Port, "ssl", p.Ssl,
+	}
+	if p.Ssl {
+		out = append(out, "ssl_port", p.SslPort, "force_https", p.ForceHTTPS, "https_only", p.HTTPSOnly, "http_media", p.HTTPMedia)
+	}
+	if len(p.IPs) > 0 {
+		out = append(out, "bind", strings.Join(p.IPs, ","))
+	}
+	out = append(out, "read_only", p.RDB, "http_auth", p.HttpAuth, "search_without_auth", p.SearchWA,
+		"shutdown_api", !p.NoShutdown, "pprof", p.Pprof, "dont_kill", p.DontKill,
+		"webdav", p.WebDAV, "fuse", p.FusePath != "", "telegram", p.TGToken != "")
+	if p.TorrentsDir != "" {
+		out = append(out, "watch_dir", p.TorrentsDir)
+	}
+	if p.ProxyURL != "" {
+		out = append(out, "proxy", log.SafeURL(p.ProxyURL), "proxy_mode", p.ProxyMode)
+	}
+	if p.TorrentAddr != "" {
+		out = append(out, "torrent_addr", p.TorrentAddr)
+	}
+	return out
+}
+
 func execArgs(params args) *settings.ExecArgs {
 	return &settings.ExecArgs{
 		Port:            params.Port,

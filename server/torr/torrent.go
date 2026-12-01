@@ -55,6 +55,8 @@ type Torrent struct {
 	BitRate         string
 
 	expiredTime time.Time
+	opened      time.Time
+	infoLogged  atomic.Bool
 	// WaitInfo calls in progress. expired() leaves the torrent alone while one waits:
 	// WaitInfo has its own longer deadline and its callers close or retry on failure.
 	infoWaiters atomic.Int32
@@ -122,6 +124,7 @@ func NewTorrent(spec *torrent.TorrentSpec, bt *BTServer) (*Torrent, error) {
 	torr.TorrentSpec = spec
 	torr.AddExpiredTime(timeout)
 	torr.Timestamp = time.Now().Unix()
+	torr.opened = time.Now()
 
 	go torr.watch()
 
@@ -177,6 +180,14 @@ func (t *Torrent) WaitInfo() bool {
 	case <-torrent.GotInfo():
 		if t.TorrentSpec != nil && len(t.InfoBytes) == 0 {
 			t.InfoBytes = torrent.Metainfo().InfoBytes
+		}
+		if t.infoLogged.CompareAndSwap(false, true) {
+			if info := torrent.Info(); info != nil {
+				log.Info("Torrent info received", log.AttrSub, "torr", "hash", t.Hash().HexString(),
+					"name", info.Name, "size", utils2.Format(float64(info.TotalLength())),
+					"files", len(info.UpvertedFiles()), "piece_size", utils2.Format(float64(info.PieceLength)),
+					"wait", time.Since(t.opened).Round(time.Millisecond).String())
+			}
 		}
 		if t.bt != nil {
 			// bt.storage is replaced by Connect under bt.mu; snapshot it under the
@@ -276,7 +287,7 @@ func (t *Torrent) watch() {
 func (t *Torrent) progressEvent() {
 	if t.expired() {
 		if t.TorrentSpec != nil {
-			log.TLogln("Torrent close by timeout", t.TorrentSpec.InfoHash.HexString())
+			log.Info("Torrent closed by idle timeout", log.AttrSub, "torr", "hash", t.TorrentSpec.InfoHash.HexString())
 		}
 		t.bt.RemoveTorrent(t.Hash())
 		return
@@ -401,9 +412,23 @@ func (t *Torrent) GetCache() *torrstor.Cache {
 }
 
 func (t *Torrent) drop() {
+	// Deferred first, so it runs after the unlock below (even on a panic): a log write
+	// is disk I/O and must not happen under muTorrent.
+	var summary []any
+	defer func() {
+		if summary != nil {
+			log.Info("Torrent summary", summary...)
+		}
+	}()
 	t.muTorrent.Lock()
 	defer t.muTorrent.Unlock()
 	if t.Torrent != nil {
+		st := t.Stats()
+		summary = []any{log.AttrSub, "torr", "hash", t.Torrent.InfoHash().HexString(),
+			"read", utils2.Format(float64(st.BytesReadUsefulData.Int64())),
+			"uploaded", utils2.Format(float64(st.BytesWrittenData.Int64())),
+			"peak_speed", utils2.Format(t.PeakDownloadSpeed) + "/s",
+			"age", int64(time.Since(t.opened).Seconds())}
 		t.Drop()
 		t.Torrent = nil
 	}

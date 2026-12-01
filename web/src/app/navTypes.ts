@@ -11,6 +11,7 @@ export interface ShellNavProps extends OfflineAwareProps {
   onAbout: () => void
   onDonate: () => void
   onServerStatus: () => void
+  onLogs: () => void
   onCloseServer: () => void
   onRemoveAll: () => void
   onImportLibrary: () => void

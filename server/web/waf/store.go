@@ -1,7 +1,6 @@
 package waf
 
 import (
-	"fmt"
 	"strings"
 	"sync"
 
@@ -108,7 +107,7 @@ func loadLists() Snapshot {
 	cfg, _, err := settings.GetWAFConfig()
 	var storageWarnings []Warning
 	if err != nil {
-		log.TLogln("WAF: load config:", err)
+		log.Error("Load config failed", log.AttrSub, "waf", "err", err)
 		storageWarnings = append(storageWarnings, Warning{List: "storage", Code: "read_failed"})
 	}
 	whiteBuf := []byte(listToText(cfg.Whitelist))
@@ -131,7 +130,7 @@ func loadLists() Snapshot {
 		warnings = append(warnings, Warning{List: "referers", Line: w.Line, Code: w.Code})
 	}
 	for _, w := range warnings {
-		log.TLogln("WAF warning:", fmt.Sprintf("%s line %d: %s", w.List, w.Line, w.Code))
+		log.Warn("WAF list entry skipped", log.AttrSub, "waf", "list", w.List, "line", w.Line, "code", w.Code)
 	}
 
 	return Snapshot{

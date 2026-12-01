@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	stdlog "log"
 	"net"
 	"net/http"
@@ -33,7 +34,22 @@ var (
 	serversMu sync.Mutex
 	servers   []*http.Server
 
-	serverErrors = &serverErrorLog{out: log.TLogln}
+	// httpErrorLimiter keeps many scanners (each passes the per-client TLS quiet period
+	// once) from filling the log: one record per kind of message every 10 seconds.
+	httpErrorLimiter = log.NewLimiter(10 * time.Second)
+
+	serverErrors = &serverErrorLog{out: func(v ...any) {
+		msg := strings.TrimSpace(fmt.Sprintln(v...))
+		ok, held := httpErrorLimiter.Allow(log.Cut(msg, 24))
+		if !ok {
+			return
+		}
+		if held > 0 {
+			log.Warn(msg, log.AttrSub, "http", "suppressed", held)
+			return
+		}
+		log.Warn(msg, log.AttrSub, "http")
+	}}
 )
 
 // newServer returns an http.Server that is shut down by shutdownServers.
@@ -135,6 +151,7 @@ func shutdownServers() {
 		go func() {
 			defer wg.Done()
 			if err := srv.Shutdown(ctx); err != nil {
+				log.Warn("Server did not stop in time, connections closed", log.AttrSub, "http", "addr", srv.Addr, "err", err)
 				_ = srv.Close()
 			}
 		}()
@@ -162,7 +179,7 @@ func splitTLS(inner net.Listener) (tlsLn, plainLn net.Listener) {
 				if errors.Is(err, net.ErrClosed) {
 					return
 				}
-				log.TLogln("https accept error:", err)
+				log.Error("HTTPS accept failed", log.AttrSub, "http", "err", err)
 				time.Sleep(50 * time.Millisecond) // e.g. out of file descriptors
 				continue
 			}

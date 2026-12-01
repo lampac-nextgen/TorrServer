@@ -64,7 +64,7 @@ func sendDbPage(c tele.Context, page int) error {
 
 	kbd := &tele.ReplyMarkup{InlineKeyboard: [][]tele.InlineButton{navRow}}
 	if err := c.Send(msg, kbd); err != nil {
-		log.TLogln("tg db send err", err)
+		log.Warn("Db send failed", log.AttrSub, "tgbot", "err", err)
 		return err
 	}
 	return nil

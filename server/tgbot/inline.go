@@ -129,7 +129,7 @@ func handleInlineQuery(c tele.Context) error {
 	}
 
 	n := len(results)
-	log.TLogln("tg inline", logUser(q.Sender), "q="+logSafeStr(query, 60), "chat="+q.ChatType, "n="+strconv.Itoa(n), kind)
+	log.Debug("Inline query", log.AttrSub, "tgbot", "user", logUser(q.Sender), "q", logSafeStr(query, 60), "chat", q.ChatType, "results", n, "kind", kind)
 
 	resp := &tele.QueryResponse{
 		Results:    results,
@@ -151,7 +151,7 @@ func handleInlineQuery(c tele.Context) error {
 		}
 	}
 	if err := c.Answer(resp); err != nil {
-		log.TLogln("tg inline answer err", logUser(q.Sender), err)
+		log.Warn("Inline answer failed", log.AttrSub, "tgbot", "user", logUser(q.Sender), "err", err)
 		return err
 	}
 	return nil

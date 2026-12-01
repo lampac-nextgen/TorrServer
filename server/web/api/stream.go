@@ -83,7 +83,7 @@ func stream(c *gin.Context) {
 	if notAuth {
 		err := utils.TestLink(link, !notAuth)
 		if err != nil {
-			log.TLogln("Wrong link:", err)
+			log.Warn("Rejected link", log.AttrSub, "api", "err", err)
 			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "wrong link"})
 			return
 		}
@@ -116,7 +116,7 @@ func stream(c *gin.Context) {
 	if strings.HasPrefix(link, "torrs://") || (len(link) > 45 && torrshash.IsBase62(link)) {
 		spec, torrsHash, err = utils.ParseTorrsHash(link)
 		if err != nil {
-			log.TLogln("error parse torrshash:", err)
+			log.Warn("Bad torrs link", log.AttrSub, "api", "err", err)
 			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": fmt.Errorf("error parse torrshash: %v", err).Error()})
 			return
 		}
@@ -232,7 +232,7 @@ func streamNoAuth(c *gin.Context) {
 	if strings.HasPrefix(link, "torrs://") || (len(link) > 45 && torrshash.IsBase62(link)) {
 		spec, torrsHash, err = utils.ParseTorrsHash(link)
 		if err != nil {
-			log.TLogln("error parse torrshash:", err)
+			log.Warn("Bad torrs link", log.AttrSub, "api", "err", err)
 			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": fmt.Errorf("error parse torrshash: %v", err).Error()})
 			return
 		}
