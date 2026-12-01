@@ -25,7 +25,7 @@ func MigrateWAFLists() {
 
 	_, found, err := GetWAFConfig()
 	if err != nil {
-		log.TLogln("WAF migrate: read config:", err)
+		log.Error("WAF migrate: read config", log.AttrSub, "settings", "err", err)
 		return
 	}
 	if found {
@@ -42,12 +42,12 @@ func MigrateWAFLists() {
 
 	whitelist, err := readLegacyListFile(wipPath, hasWIP)
 	if err != nil {
-		log.TLogln("WAF migrate: read", legacyWIPFile+":", err)
+		log.Error("WAF migrate: read failed", log.AttrSub, "settings", "file", legacyWIPFile, "err", err)
 		return
 	}
 	blacklist, err := readLegacyListFile(bipPath, hasBIP)
 	if err != nil {
-		log.TLogln("WAF migrate: read", legacyBIPFile+":", err)
+		log.Error("WAF migrate: read failed", log.AttrSub, "settings", "file", legacyBIPFile, "err", err)
 		return
 	}
 
@@ -57,30 +57,30 @@ func MigrateWAFLists() {
 		Blacklist: blacklist,
 		Referers:  nil,
 	}); err != nil {
-		log.TLogln("WAF migrate: write settings.json:", err)
+		log.Error("WAF migrate: write settings.json", log.AttrSub, "settings", "err", err)
 		return
 	}
 
 	var backups []string
 	if hasWIP {
 		if err := renameToBak(wipPath); err != nil {
-			log.TLogln("WAF migrate: backup", legacyWIPFile+":", err)
+			log.Warn("WAF migrate: backup failed", log.AttrSub, "settings", "file", legacyWIPFile, "err", err)
 		} else {
 			backups = append(backups, legacyWIPFile+".bak")
 		}
 	}
 	if hasBIP {
 		if err := renameToBak(bipPath); err != nil {
-			log.TLogln("WAF migrate: backup", legacyBIPFile+":", err)
+			log.Warn("WAF migrate: backup failed", log.AttrSub, "settings", "file", legacyBIPFile, "err", err)
 		} else {
 			backups = append(backups, legacyBIPFile+".bak")
 		}
 	}
 
-	log.TLogln(fmt.Sprintf(
+	log.Info(fmt.Sprintf(
 		"WAF: migrated legacy %s/%s (%d white, %d black) → settings.json; backups: %s",
 		legacyWIPFile, legacyBIPFile, len(whitelist), len(blacklist), strings.Join(backups, ", "),
-	))
+	), log.AttrSub, "settings")
 }
 
 func fileExists(path string) bool {

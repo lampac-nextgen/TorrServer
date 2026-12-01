@@ -72,13 +72,13 @@ func (v *DBReadCache) Get(xPath, name string) []byte {
 func (v *DBReadCache) Set(xPath, name string, value []byte) {
 	if ReadOnly {
 		if IsDebug() {
-			log.TLogln("DBReadCache.Set: Read-only DB mode!", name)
+			log.Debug("DBReadCache.Set skipped: read-only DB mode", log.AttrSub, "settings", "name", name)
 		}
 		return
 	}
 	// Проверяем, не закрыта ли база
 	if v.dataCache == nil || v.db == nil {
-		log.TLogln("DBReadCache.Set: no dataCache or DB is closed, cannot set", name)
+		log.Warn("DBReadCache.Set: no dataCache or DB is closed", log.AttrSub, "settings", "name", name)
 		return
 	}
 
@@ -132,13 +132,13 @@ func (v *DBReadCache) List(xPath string) []string {
 func (v *DBReadCache) Rem(xPath, name string) {
 	if ReadOnly {
 		if IsDebug() {
-			log.TLogln("DBReadCache.Rem: Read-only DB mode!", name)
+			log.Debug("DBReadCache.Rem skipped: read-only DB mode", log.AttrSub, "settings", "name", name)
 		}
 		return
 	}
 	// Проверяем, не закрыта ли база
 	if v.dataCache == nil || v.db == nil {
-		log.TLogln("DBReadCache.Rem: no dataCache or DB is closed, cannot remove", name)
+		log.Warn("DBReadCache.Rem: no dataCache or DB is closed", log.AttrSub, "settings", "name", name)
 		return
 	}
 
@@ -162,7 +162,7 @@ func (v *DBReadCache) Rem(xPath, name string) {
 func (v *DBReadCache) Clear(xPath string) {
 	if ReadOnly {
 		if IsDebug() {
-			log.TLogln("DBReadCache.Clear: Read-only DB mode!", xPath)
+			log.Debug("DBReadCache.Clear skipped: read-only DB mode", log.AttrSub, "settings", "path", xPath)
 		}
 		return
 	}

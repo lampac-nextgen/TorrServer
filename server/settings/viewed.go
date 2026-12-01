@@ -38,7 +38,7 @@ func SetViewed(vv *Viewed) {
 	if err == nil {
 		tdb.Set("Viewed", vv.Hash, buf)
 	} else {
-		log.TLogln("Error set viewed:", err)
+		log.Error("Error set viewed", log.AttrSub, "settings", "err", err)
 	}
 }
 

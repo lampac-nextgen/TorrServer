@@ -155,7 +155,7 @@ var BTsets *BTSets
 // presets, an old database) ends up here.
 func keepOneTransport(sets *BTSets) {
 	if sets.DisableTCP && sets.DisableUTP {
-		log.TLogln("TCP and uTP are both disabled: enabling TCP")
+		log.Info("TCP and uTP are both disabled: enabling TCP", log.AttrSub, "settings")
 		sets.DisableTCP = false
 	}
 }
@@ -203,7 +203,7 @@ func SetBTSets(sets *BTSets) {
 				}
 				if d.IsDir() && strings.ToLower(d.Name()) == ".tsc" {
 					BTsets.TorrentsSavePath = path
-					log.TLogln("Find directory \"" + BTsets.TorrentsSavePath + "\", use as cache dir")
+					log.Info("Found .tsc directory, using it as cache dir", log.AttrSub, "settings", "path", BTsets.TorrentsSavePath)
 					return io.EOF
 				}
 				if d.IsDir() && strings.HasPrefix(d.Name(), ".") {
@@ -218,7 +218,7 @@ func SetBTSets(sets *BTSets) {
 	log.SyncDebug(sets.EnableDebug)
 	buf, err := json.Marshal(BTsets)
 	if err != nil {
-		log.TLogln("Error marshal btsets", err)
+		log.Error("Error marshal btsets", log.AttrSub, "settings", "err", err)
 		return
 	}
 	tdb.Set("Settings", "BitTorr", buf)
@@ -252,7 +252,7 @@ func SetDefaultConfig() {
 	if !ReadOnly {
 		buf, err := json.Marshal(BTsets)
 		if err != nil {
-			log.TLogln("Error marshal btsets", err)
+			log.Error("Error marshal btsets", log.AttrSub, "settings", "err", err)
 			return
 		}
 		tdb.Set("Settings", "BitTorr", buf)
@@ -291,7 +291,7 @@ func loadBTSets() {
 			}
 			return
 		}
-		log.TLogln("Error unmarshal btsets", err)
+		log.Error("Error unmarshal btsets", log.AttrSub, "settings", "err", err)
 	}
 	// initialize defaults on error
 	SetDefaultConfig()

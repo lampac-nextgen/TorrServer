@@ -26,13 +26,13 @@ func Preconfig(dkill bool) {
 		for s := range sigc {
 			if dkill {
 				if settings.BTsets.EnableDebug || s != syscall.SIGPIPE {
-					log.TLogln("Signal catched:", s)
-					log.TLogln("To stop server, close it from web / api")
+					log.Info("Signal caught", log.AttrSub, "main", "signal", s)
+					log.Info("To stop server, close it from web / api", log.AttrSub, "main")
 				}
 				continue
 			}
 
-			log.TLogln("Signal catched:", s, "stopping server...")
+			log.Info("Signal caught, stopping server", log.AttrSub, "main", "signal", s)
 
 			done := make(chan struct{})
 
@@ -43,9 +43,9 @@ func Preconfig(dkill bool) {
 
 			select {
 			case <-done:
-				log.TLogln("Server stopped gracefully")
+				log.Info("Server stopped gracefully", log.AttrSub, "main")
 			case <-time.After(5 * time.Second):
-				log.TLogln("Server stop timeout, exiting forcefully")
+				log.Warn("Server stop timeout, exiting forcefully", log.AttrSub, "main")
 				os.Exit(1)
 			}
 		}
