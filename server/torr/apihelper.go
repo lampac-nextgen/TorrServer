@@ -119,6 +119,20 @@ func parseHash(hashHex string) (metainfo.Hash, bool) {
 // reloads counts the background reloads GetTorrent starts for rows that exist only in the DB.
 var reloads sync.WaitGroup
 
+// loading holds the hashes whose DB row is being loaded into the client. Two requests
+// for the same stored torrent (a player opening /stream and /play at once) started two
+// reloads that did the same work.
+var loading sync.Map
+
+// claimLoad reports whether the caller may start the reload for hash. The caller that
+// gets true must call the returned release when the reload is over.
+func claimLoad(hash metainfo.Hash) (release func(), ok bool) {
+	if _, busy := loading.LoadOrStore(hash, struct{}{}); busy {
+		return nil, false
+	}
+	return func() { loading.Delete(hash) }, true
+}
+
 // WaitReloads blocks until every reload GetTorrent started has returned. Tests call it
 // before they restore settings; Done to Wait is the ordering the race detector needs.
 func WaitReloads() { reloads.Wait() }
@@ -141,9 +155,14 @@ func GetTorrent(hashHex string) *Torrent {
 	tr := GetTorrentDB(hash)
 	if tr != nil {
 		tor = tr
+		release, ok := claimLoad(hash)
+		if !ok {
+			return tor
+		}
 		reloads.Add(1)
 		go func() {
 			defer reloads.Done()
+			defer release()
 			log.Info("Loading torrent from DB", log.AttrSub, "torr", "hash", tor.Hash())
 			tr, _ := NewTorrent(tor.TorrentSpec, bts)
 			if tr != nil {
