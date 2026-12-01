@@ -323,14 +323,7 @@ func setupDatabaseRouting(bboltDB, jsonDB TorrServerDB, settingsInJson, viewedIn
 }
 
 func logConfiguration(settingsInJson, viewedInJson bool) {
-	settingsLoc := "JSON"
-	if !settingsInJson {
-		settingsLoc = "BBolt"
-	}
-	viewedLoc := "JSON"
-	if !viewedInJson {
-		viewedLoc = "BBolt"
-	}
+	settingsLoc, viewedLoc := storageName(settingsInJson), storageName(viewedInJson)
 
 	log.Info("Storage", log.AttrSub, "settings", "settings", settingsLoc, "viewed", viewedLoc, "torrents", "BBolt")
 }
@@ -486,6 +479,7 @@ func SetStoragePreferences(prefs map[string]interface{}) error {
 				useJson, BTsets.StoreSettingsInJson), log.AttrSub, "settings")
 		}
 		if BTsets.StoreSettingsInJson != useJson {
+			log.Info("Switching storage", log.AttrSub, "settings", "what", "settings", "from", storageName(BTsets.StoreSettingsInJson), "to", storageName(useJson))
 			if err := SwitchSettingsStorage(useJson); err != nil {
 				return fmt.Errorf("failed to switch settings storage: %w", err)
 			}
@@ -499,6 +493,7 @@ func SetStoragePreferences(prefs map[string]interface{}) error {
 				useJson, BTsets.StoreViewedInJson), log.AttrSub, "settings")
 		}
 		if BTsets.StoreViewedInJson != useJson {
+			log.Info("Switching storage", log.AttrSub, "settings", "what", "viewed", "from", storageName(BTsets.StoreViewedInJson), "to", storageName(useJson))
 			if err := SwitchViewedStorage(useJson); err != nil {
 				return fmt.Errorf("failed to switch viewed storage: %w", err)
 			}
@@ -522,4 +517,12 @@ func CloseDB() {
 	globalBboltDB = nil
 	globalJsonDB = nil
 	OnTorrentsChanged()
+}
+
+// storageName names the backend a "stored in JSON" flag selects.
+func storageName(inJSON bool) string {
+	if inJSON {
+		return "JSON"
+	}
+	return "BBolt"
 }

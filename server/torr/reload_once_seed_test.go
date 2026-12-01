@@ -12,10 +12,12 @@ import (
 	"server/torr/offlinetest"
 )
 
-func countLoads(hash string) int {
+// countLoads counts the reload records for hash written since the given time: the ring
+// overwrites its oldest records, so a before/after difference of totals is not reliable.
+func countLoads(hash string, since time.Time) int {
 	n := 0
 	for _, e := range log.Search(log.Query{MinLevel: log.LevelDebug, Contains: "Loading torrent from DB"}) {
-		if strings.Contains(e.Line, hash) {
+		if strings.Contains(e.Line, hash) && !e.Time.Before(since) {
 			n++
 		}
 	}
@@ -39,7 +41,7 @@ func TestGetTorrentManyClientsLoadOnce(t *testing.T) {
 	hash := show.Spec.InfoHash
 	hex := hash.HexString()
 	AddTorrentDB(&Torrent{TorrentSpec: show.Spec, Title: "stored", Data: "{}"})
-	before := countLoads(hex)
+	began := time.Now()
 
 	var wg sync.WaitGroup
 	start := make(chan struct{})
@@ -67,7 +69,7 @@ func TestGetTorrentManyClientsLoadOnce(t *testing.T) {
 	live.AddPeers([]torrent.Peer{seed.Peer()})
 	WaitReloads()
 
-	if got := countLoads(hex) - before; got != 1 {
+	if got := countLoads(hex, began); got != 1 {
 		t.Fatalf("%d loads for one torrent, want 1 (Stat=%v)", got, live.Status().Stat)
 	}
 	if again := GetTorrent(hex); again != live {

@@ -245,7 +245,10 @@ func MigrateAll(source, target TorrServerDB, xpath string) (int, int, error) {
 	if firstError != nil {
 		summary += fmt.Sprintf(", 1+ errors (first: %v)", firstError)
 	}
-	if IsDebug() {
+	if firstError != nil {
+		log.Warn("Migration finished with errors", log.AttrSub, "settings", "bucket", xpath,
+			"migrated", migratedCount, "skipped", skippedCount, "err", firstError)
+	} else if IsDebug() {
 		log.Debug(summary, log.AttrSub, "settings")
 	}
 

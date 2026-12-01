@@ -99,7 +99,7 @@ func AddTorrent(spec *torrent.TorrentSpec, title, poster string, data string, ca
 }
 
 func SaveTorrentToDB(torr *Torrent) {
-	log.Debug("Save torrent to DB", log.AttrSub, "torr", "hash", torr.Hash())
+	log.Info("Save torrent to DB", log.AttrSub, "torr", "hash", torr.Hash())
 	AddTorrentDB(torr)
 }
 
@@ -346,9 +346,8 @@ func SetSettings(set *sets.BTSets) {
 	log.Info("Applying settings: dropping all torrents", log.AttrSub, "torr")
 	dropAllTorrent()
 	time.Sleep(time.Second * 1)
-	log.Debug("Applying settings: disconnecting the client", log.AttrSub, "torr")
+	log.Info("Applying settings: reconnecting the BitTorrent client", log.AttrSub, "torr")
 	bts.Disconnect()
-	log.Debug("Applying settings: connecting the client", log.AttrSub, "torr")
 	reconnect()
 	time.Sleep(time.Second * 1)
 	log.Info("Settings applied", log.AttrSub, "torr")
@@ -386,9 +385,8 @@ func SetDefSettings() {
 	log.Info("Applying settings: dropping all torrents", log.AttrSub, "torr")
 	dropAllTorrent()
 	time.Sleep(time.Second * 1)
-	log.Debug("Applying settings: disconnecting the client", log.AttrSub, "torr")
+	log.Info("Applying settings: reconnecting the BitTorrent client", log.AttrSub, "torr")
 	bts.Disconnect()
-	log.Debug("Applying settings: connecting the client", log.AttrSub, "torr")
 	reconnect()
 	time.Sleep(time.Second * 1)
 	log.Info("Default settings applied", log.AttrSub, "torr")

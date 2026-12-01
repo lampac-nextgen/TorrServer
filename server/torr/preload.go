@@ -150,7 +150,7 @@ func (t *Torrent) Preload(index int, size int64) {
 	t.muTorrent.Unlock()
 
 	if isClosed {
-		log.Debug("Preload ended: torrent closed", log.AttrSub, "preload")
+		log.Info("Preload ended: torrent closed", log.AttrSub, "preload")
 		return
 	}
 
@@ -162,7 +162,7 @@ func (t *Torrent) Preload(index int, size int64) {
 
 	readerStart := file.NewReader()
 	if readerStart == nil {
-		log.Debug("Preload ended: no reader", log.AttrSub, "preload")
+		log.Info("Preload ended: no reader", log.AttrSub, "preload")
 		return
 	}
 	defer func() { _ = readerStart.Close() }()
@@ -267,7 +267,7 @@ func (t *Torrent) Preload(index int, size int64) {
 		t.muTorrent.Unlock()
 
 		if !shouldContinue {
-			log.Debug("Preload cancelled", log.AttrSub, "preload")
+			log.Info("Preload cancelled", log.AttrSub, "preload")
 			break
 		}
 
