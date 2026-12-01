@@ -84,13 +84,13 @@ func startAccountsWatch(path string) {
 
 	w, err := fsnotify.NewWatcher()
 	if err != nil {
-		log.TLogln("accs.db is not followed:", err)
+		log.Warn("accs.db is not followed", log.AttrSub, "auth", "err", err)
 		return
 	}
 	dir := filepath.Dir(path)
 	if err := w.Add(dir); err != nil {
 		_ = w.Close()
-		log.TLogln("accs.db is not followed:", err)
+		log.Warn("accs.db is not followed", log.AttrSub, "auth", "err", err)
 		return
 	}
 	stop, done := make(chan struct{}), make(chan struct{})
@@ -111,15 +111,15 @@ func startAccountsWatch(path string) {
 					continue
 				}
 				if loadAccounts(path) {
-					log.TLogln("accs.db changed, accounts reloaded")
+					log.Info("accs.db changed, accounts reloaded", log.AttrSub, "auth")
 				} else {
-					log.TLogln("accs.db unreadable, keeping the previous accounts")
+					log.Warn("accs.db unreadable, keeping the previous accounts", log.AttrSub, "auth")
 				}
 			case err, ok := <-w.Errors:
 				if !ok {
 					return
 				}
-				log.TLogln("accs.db watcher:", err)
+				log.Warn("accs.db watcher error", log.AttrSub, "auth", "err", err)
 			}
 		}
 	}()

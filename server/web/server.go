@@ -61,27 +61,27 @@ var (
 // @externalDocs.description	OpenAPI
 // @externalDocs.url			https://swagger.io/resources/open-api/
 func Start() error {
-	log.TLogln("Start TorrServer " + version.Version + " torrent " + version.GetTorrentVersion())
+	log.Info("Start TorrServer", log.AttrSub, "server", "version", version.Version, "torrent", version.GetTorrentVersion())
 	ips := GetLocalIps()
 	if len(ips) > 0 {
-		log.TLogln("Local IPs:", ips)
+		log.Info("Local IPs", log.AttrSub, "server", "ips", ips)
 	}
 	if settings.Ssl {
 		cert, key, changed, err := sslcerts.EnsureCert(settings.BTsets.SslCert, settings.BTsets.SslKey, certIPs())
 		if err != nil {
-			log.TLogln("Cannot start HTTPS (fix --sslcert/--sslkey or clear them in settings to use a self-signed cert):", err)
+			log.Error("Cannot start HTTPS (fix --sslcert/--sslkey or clear them in settings to use a self-signed cert)", log.AttrSub, "server", "err", err)
 			return err
 		}
 		if changed {
 			settings.BTsets.SslCert, settings.BTsets.SslKey = cert, key
-			log.TLogln("Saving path to ssl cert and key in db", cert, key)
+			log.Info("Saving path to ssl cert and key in db", log.AttrSub, "server", "cert", cert, "key", key)
 			settings.SetBTSets(settings.BTsets)
 		}
 	}
-	log.TLogln("Client config:", settings.BTsets)
+	log.Debug("Client config", log.AttrSub, "server", "sets", settings.BTsets)
 	err := BTS.Connect()
 	if err != nil {
-		log.TLogln("BTS.Connect() error!", err)
+		log.Error("BitTorrent client connect failed", log.AttrSub, "server", "err", err)
 		return err
 	}
 	rutor.Start()
@@ -179,7 +179,7 @@ func startServers(h http.Handler) error {
 	startInternalServer(h)
 
 	if !settings.HTTPEnabled() {
-		log.TLogln("HTTPS only: the plain HTTP port", settings.Port, "is not opened")
+		log.Info("HTTPS only: the plain HTTP port is not opened", log.AttrSub, "server", "port", settings.Port)
 		warnSelfSignedStrict("--https-only")
 		return nil
 	}
@@ -194,8 +194,8 @@ func startServers(h http.Handler) error {
 		serve(func() error { return srv.Serve(ln) })
 		if httpMedia {
 			logAddrs("Start http server (media only, everything else redirects to https) at", settings.Port)
-			log.TLogln("Warning: --http-media serves stream URLs over plain HTTP; they and Basic auth " +
-				"credentials travel unencrypted. Don't expose the HTTP port to the internet.")
+			log.Warn("--http-media serves stream URLs over plain HTTP; they and Basic auth "+
+				"credentials travel unencrypted. Don't expose the HTTP port to the internet", log.AttrSub, "server")
 		} else {
 			logAddrs("Start http server (redirect to https) at", settings.Port)
 			warnSelfSignedStrict("--force-https")
@@ -212,9 +212,9 @@ func startServers(h http.Handler) error {
 // certificate, which most players and TVs reject.
 func warnSelfSignedStrict(flag string) {
 	if sslcerts.IsGenerated(sslCertPaths()) {
-		log.TLogln("Warning: " + flag + " with a self-signed certificate: media players and TVs " +
-			"usually reject it and won't play. Use a trusted certificate (see docs/https.md)" +
-			" or, on a trusted network, --force-https --http-media.")
+		log.Warn(flag+" with a self-signed certificate: media players and TVs "+
+			"usually reject it and won't play. Use a trusted certificate (see docs/https.md)"+
+			" or, on a trusted network, --force-https --http-media", log.AttrSub, "server")
 	}
 }
 
@@ -225,14 +225,14 @@ func warnSelfSignedStrict(flag string) {
 func startInternalServer(h http.Handler) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		log.TLogln("Internal loopback listener unavailable, self-requests use the public ports:", err)
+		log.Warn("Internal loopback listener unavailable, self-requests use the public ports", log.AttrSub, "server", "err", err)
 		return
 	}
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
 	srv := newServer(h)
 	serve(func() error { return srv.Serve(ln) })
 	settings.InternalPort = port
-	log.TLogln("Internal loopback listener at", ln.Addr(), "(TorrServer's own requests only)")
+	log.Info("Internal loopback listener (TorrServer's own requests only)", log.AttrSub, "server", "addr", ln.Addr())
 }
 
 // certIPs are the addresses the self-signed cert must cover: the bound IPs when
@@ -258,7 +258,7 @@ func sslCertPaths() (string, string) {
 
 func logAddrs(msg, port string) {
 	for _, ip := range netbind.Normalize(settings.IPs) {
-		log.TLogln(msg, netbind.Addr(ip, port))
+		log.Info(msg, log.AttrSub, "server", "addr", netbind.Addr(ip, port))
 	}
 }
 
@@ -301,7 +301,7 @@ func echo(c *gin.Context) {
 func GetLocalIps() []string {
 	ifaces, err := listIfaces()
 	if err != nil {
-		log.TLogln("Error get local IPs")
+		log.Warn("Cannot list local IPs", log.AttrSub, "server", "err", err)
 		return nil
 	}
 	var list []string

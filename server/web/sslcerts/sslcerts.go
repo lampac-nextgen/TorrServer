@@ -57,7 +57,7 @@ func EnsureCert(certFile, keyFile string, ips []string) (cert, key string, chang
 				return "", "", false, fmt.Errorf("certificate at %q / %q is not TorrServer's and is invalid, "+
 					"so it is left untouched (fix it, or delete both files to have a new one generated): %w", c, k, verr)
 			}
-			log.TLogln("Using existing certificate at the default location:", c)
+			log.Info("Using existing certificate at the default location", log.AttrSub, "tls", "cert", c)
 			return c, k, true, nil
 		}
 		cert, key, err = MakeCertKeyFiles(ips)
@@ -74,7 +74,7 @@ func EnsureCert(certFile, keyFile string, ips []string) (cert, key string, chang
 		}
 		return "", "", false, err
 	case verr != nil:
-		log.TLogln("Self-signed certificate is invalid, regenerating:", verr)
+		log.Warn("Self-signed certificate is invalid, regenerating", log.AttrSub, "tls", "err", verr)
 	case !generated:
 		return certFile, keyFile, false, nil
 	default:
@@ -83,7 +83,7 @@ func EnsureCert(certFile, keyFile string, ips []string) (cert, key string, chang
 		if reason == "" {
 			return certFile, keyFile, false, nil
 		}
-		log.TLogln("Renewing self-signed certificate:", reason)
+		log.Info("Renewing self-signed certificate", log.AttrSub, "tls", "reason", reason)
 		// keep previously covered IPs so flapping interfaces (VPN, Docker) don't cause churn
 		ips = mergeIPs(pair.Leaf.IPAddresses, ips)
 	}
@@ -316,7 +316,7 @@ func MakeCertKeyFiles(ips []string) (string, string, error) {
 	if err = writeFileAtomic(keyPath, privPEM, 0o600); err != nil {
 		return "", "", fmt.Errorf("write private key: %w", err)
 	}
-	log.TLogln("Self-signed certificate and private key generated successfully.")
+	log.Info("Self-signed certificate and private key generated", log.AttrSub, "tls")
 	return certPath, keyPath, nil
 }
 
@@ -355,7 +355,7 @@ func restrictKeyPerms(keyFile string) {
 		return
 	}
 	if err := os.Chmod(keyFile, 0o600); err != nil {
-		log.TLogln("Error restricting private key permissions:", err)
+		log.Warn("Restricting private key permissions failed", log.AttrSub, "tls", "err", err)
 	}
 }
 
@@ -395,6 +395,6 @@ func VerifyCertKeyFiles(certFile, keyFile string) error {
 	for _, ip := range leaf.IPAddresses {
 		sans = append(sans, ip.String())
 	}
-	log.TLogln("Certificate valid:", leaf.Subject.String(), "SANs:", sans, "expires:", leaf.NotAfter.Format(time.RFC3339))
+	log.Info("Certificate valid", log.AttrSub, "tls", "subject", leaf.Subject.String(), "sans", sans, "expires", leaf.NotAfter.Format(time.RFC3339))
 	return nil
 }

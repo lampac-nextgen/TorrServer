@@ -3,8 +3,8 @@ package api
 import (
 	"context"
 	"errors"
-	"log"
 	"net/http"
+	tlog "server/log"
 	"strconv"
 	"strings"
 	"time"
@@ -177,7 +177,7 @@ func subsTracks(c *gin.Context) {
 	started := time.Now()
 	raw, err := tor.ReadFile(ctx, track.FileIndex, subs.MaxSubSize)
 	if err != nil {
-		log.Printf("subs: read file %d (%s) failed after %s: %v", track.FileIndex, track.Name, time.Since(started).Round(time.Millisecond), err)
+		tlog.Warn("Read subtitle file failed", tlog.AttrSub, "subs", "file", track.FileIndex, "name", track.Name, "after", time.Since(started).Round(time.Millisecond), "err", err)
 		if errors.Is(err, context.DeadlineExceeded) {
 			_ = c.AbortWithError(http.StatusGatewayTimeout, err)
 		} else {
@@ -198,7 +198,7 @@ func subsTracks(c *gin.Context) {
 	} else {
 		text, err = subs.ToVTT(raw, track.Format)
 		if err != nil {
-			log.Printf("subs: convert file %d (%s) failed: %v", track.FileIndex, track.Name, err)
+			tlog.Warn("Convert subtitle file failed", tlog.AttrSub, "subs", "file", track.FileIndex, "name", track.Name, "err", err)
 			_ = c.AbortWithError(http.StatusUnprocessableEntity, err)
 			return
 		}

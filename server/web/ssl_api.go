@@ -141,7 +141,7 @@ func sslUpload(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	log.TLogln("Uploaded HTTPS certificate saved:", cert)
+	log.Info("Uploaded HTTPS certificate saved", log.AttrSub, "tls", "cert", cert)
 	setSSLCertPaths(cert, key)
 	c.JSON(http.StatusOK, currentSSLStatus())
 }
@@ -302,7 +302,7 @@ func setSSLCertPaths(cert, key string) {
 	settings.SetBTSets(&sets)
 	if sslcerts.IsUploaded(cur, curKey) && !sslcerts.IsUploaded(cert, key) {
 		if err := sslcerts.RemoveUploaded(); err != nil {
-			log.TLogln("Error removing uploaded certificate:", err)
+			log.Warn("Removing the uploaded certificate failed", log.AttrSub, "tls", "err", err)
 		}
 	}
 }

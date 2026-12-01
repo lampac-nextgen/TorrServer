@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	stdlog "log"
 	"net"
 	"net/http"
@@ -33,7 +34,9 @@ var (
 	serversMu sync.Mutex
 	servers   []*http.Server
 
-	serverErrors = &serverErrorLog{out: log.TLogln}
+	serverErrors = &serverErrorLog{out: func(v ...any) {
+		log.Warn(strings.TrimSpace(fmt.Sprintln(v...)), log.AttrSub, "http")
+	}}
 )
 
 // newServer returns an http.Server that is shut down by shutdownServers.
@@ -162,7 +165,7 @@ func splitTLS(inner net.Listener) (tlsLn, plainLn net.Listener) {
 				if errors.Is(err, net.ErrClosed) {
 					return
 				}
-				log.TLogln("https accept error:", err)
+				log.Error("HTTPS accept failed", log.AttrSub, "http", "err", err)
 				time.Sleep(50 * time.Millisecond) // e.g. out of file descriptors
 				continue
 			}

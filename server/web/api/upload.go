@@ -5,7 +5,6 @@ import (
 	"net/http"
 
 	"server/log"
-	set "server/settings"
 	"server/torr"
 	"server/torr/state"
 	"server/web/api/utils"
@@ -66,38 +65,35 @@ func torrentUpload(c *gin.Context) {
 
 	var stats []*state.TorrentStatus
 	for _, fh := range files {
-		log.TLogln("add .torrent", fh.Filename)
+		log.Info("Add .torrent file", log.AttrSub, "api", "file", fh.Filename)
 
 		torrFile, err := fh.Open()
 		if err != nil {
-			log.TLogln("error upload torrent:", err)
+			log.Error("Upload torrent: open file failed", log.AttrSub, "api", "file", fh.Filename, "err", err)
 			continue
 		}
 
 		spec, err := utils.ParseFile(torrFile)
 		_ = torrFile.Close()
 		if err != nil {
-			log.TLogln("error upload torrent:", err)
+			log.Warn("Upload torrent: parse failed", log.AttrSub, "api", "file", fh.Filename, "err", err)
 			continue
 		}
 
 		tor, err := torr.AddTorrent(spec, title, poster, data, category)
 		if err != nil {
-			log.TLogln("error upload torrent:", err)
+			log.Error("Upload torrent: add failed", log.AttrSub, "api", "file", fh.Filename, "err", err)
 			continue
 		}
 
 		_, _, torCategory, torData := tor.Meta()
-		if torData != "" && set.BTsets.EnableDebug {
-			log.TLogln("torrent data:", torData)
-		}
-		if torCategory != "" && set.BTsets.EnableDebug {
-			log.TLogln("torrent category:", torCategory)
+		if torData != "" || torCategory != "" {
+			log.Debug("Uploaded torrent meta", log.AttrSub, "api", "data", torData, "category", torCategory)
 		}
 
 		go func(t *torr.Torrent) {
 			if !t.GotInfo() {
-				log.TLogln("error add torrent:", "torrent connection timeout")
+				log.Warn("Add torrent: timed out getting torrent info", log.AttrSub, "api")
 				return
 			}
 

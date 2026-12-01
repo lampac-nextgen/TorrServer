@@ -29,7 +29,7 @@ func readAccounts(path string) gin.Accounts {
 	var accs gin.Accounts
 	err = json.Unmarshal(buf, &accs)
 	if err != nil {
-		log.TLogln("Error parse accs.db", err)
+		log.Error("Parse accs.db failed", log.AttrSub, "auth", "err", err)
 	}
 	return accs
 }
