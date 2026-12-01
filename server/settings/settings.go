@@ -67,6 +67,9 @@ var (
 	tdb TorrServerDB
 	// settingsClosed is true between CloseDB and the next InitSets.
 	settingsClosed bool
+	// routedSettings is the backend the "Settings" route points at. BTsets can name
+	// another one after a switch, until the restart applies it.
+	routedSettings string
 	Path           string
 	IPs            []string
 	Port           string
@@ -335,6 +338,7 @@ func safeMigrateAll(source, target TorrServerDB, xpath, targetName string, clear
 }
 
 func setupDatabaseRouting(dbs dbSet, settingsKind, viewedKind string) {
+	routedSettings = settingsKind
 	dbRouter := NewXPathDBRouter()
 
 	// In this order: the first database becomes the router's default.

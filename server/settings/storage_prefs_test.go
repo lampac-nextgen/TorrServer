@@ -219,3 +219,18 @@ func TestSetDefaultConfigKeepsStorage(t *testing.T) {
 		}
 	}
 }
+
+// Right after a switch BTsets names the new backend but writes still go to the old one:
+// a damaged file there must still be caught.
+func TestWAFConfigChecksTheRoutedFileAfterASwitch(t *testing.T) {
+	initStorageTest(t)
+	if err := SetStoragePreferences(map[string]interface{}{"settings": "json"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(Path, "settings.yaml"), []byte("BitTorr: [unclosed\n"), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := GetWAFConfig(); err == nil {
+		t.Fatal("damaged routed settings.yaml read as no WAF config")
+	}
+}

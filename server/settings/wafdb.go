@@ -37,11 +37,8 @@ func SettingsDB() TorrServerDB {
 // settingsFileError reports a settings file that does not parse. The routed store
 // answers "no entry" for it, which must not be taken as an empty WAF config.
 func settingsFileError() error {
-	if BTsets == nil {
-		return nil
-	}
 	var db TorrServerDB
-	switch BTsets.SettingsKind() {
+	switch routedSettings {
 	case StorageYAML:
 		db = NewYamlDB()
 	case StorageJSON:
