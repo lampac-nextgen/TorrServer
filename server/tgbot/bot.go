@@ -36,16 +36,16 @@ func newTelegramHTTPClient() *http.Client {
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
-		log.Warn("Telegram: SOCKS5 proxy URL does not parse, connecting directly", log.AttrSub, "tgbot", "err", err)
+		log.Warn("SOCKS5 proxy URL does not parse, connecting directly", log.AttrSub, "tgbot", "err", err)
 		return client(nil)
 	}
 	if u.Scheme != "socks5" {
-		log.Warn("Telegram: only socks5 proxies are supported", log.AttrSub, "tgbot", "scheme", u.Scheme)
+		log.Warn("Only socks5 proxies are supported", log.AttrSub, "tgbot", "scheme", u.Scheme)
 		return client(nil)
 	}
 	proxyHost := u.Host
 	if proxyHost == "" {
-		log.Warn("Telegram: SOCKS5 proxy has no host, connecting directly", log.AttrSub, "tgbot")
+		log.Warn("SOCKS5 proxy has no host, connecting directly", log.AttrSub, "tgbot")
 		return client(nil)
 	}
 	var auth *proxy.Auth
@@ -55,10 +55,10 @@ func newTelegramHTTPClient() *http.Client {
 	}
 	socksDial, err := proxy.SOCKS5("tcp", proxyHost, auth, proxy.Direct)
 	if err != nil {
-		log.Warn("Telegram: SOCKS5 dialer failed, connecting directly", log.AttrSub, "tgbot", "err", err)
+		log.Warn("SOCKS5 dialer failed, connecting directly", log.AttrSub, "tgbot", "err", err)
 		return client(nil)
 	}
-	log.Info("Telegram: using SOCKS5 proxy", log.AttrSub, "tgbot", "host", proxyHost)
+	log.Info("Using SOCKS5 proxy", log.AttrSub, "tgbot", "host", proxyHost)
 	transport := &http.Transport{
 		Proxy: nil, // respect explicit socks only, not HTTP_PROXY, for this client
 		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
@@ -90,11 +90,11 @@ func Start(token string) error {
 		Client:    httpClient,
 	}
 
-	log.Info("Telegram: bot starting", log.AttrSub, "tgbot")
+	log.Info("Bot starting", log.AttrSub, "tgbot")
 
 	b, err := tele.NewBot(pref)
 	if err != nil {
-		log.Warn("Telegram: bot start failed", log.AttrSub, "tgbot", "err", err)
+		log.Warn("Bot start failed", log.AttrSub, "tgbot", "err", err)
 		return err
 	}
 
@@ -103,14 +103,14 @@ func Start(token string) error {
 	}
 
 	if err := b.RemoveWebhook(); err != nil {
-		log.Warn("Telegram: deleteWebhook failed", log.AttrSub, "tgbot", "err", err)
+		log.Warn("DeleteWebhook failed", log.AttrSub, "tgbot", "err", err)
 	}
 
 	up.TrFunc = tr
 	up.EscapeFunc = escapeHtml
 
 	if err := setBotCommands(b); err != nil {
-		log.Warn("Telegram: setcmd failed", log.AttrSub, "tgbot", "err", err)
+		log.Warn("Setcmd failed", log.AttrSub, "tgbot", "err", err)
 	}
 	setBotProfile(b)
 
@@ -130,11 +130,11 @@ func Start(token string) error {
 			}
 			if c.Message() != nil && c.Message().Text != "" {
 				cmd := logSafeStr(c.Message().Text, 60)
-				log.Info("Telegram: command", log.AttrSub, "tgbot", "user", logUser(c.Sender()), "cmd", cmd)
+				log.Info("Command", log.AttrSub, "tgbot", "user", logUser(c.Sender()), "cmd", cmd)
 			}
 			err := next(c)
 			if err != nil {
-				log.Warn("Telegram: command failed", log.AttrSub, "tgbot", "user", logUser(c.Sender()), "err", err)
+				log.Warn("Command failed", log.AttrSub, "tgbot", "user", logUser(c.Sender()), "err", err)
 			}
 			return err
 		}
@@ -286,11 +286,11 @@ func Start(token string) error {
 				cbInfo += " " + args[1]
 			}
 			cbInfo = logSafeStr(cbInfo, 80)
-			log.Debug("Telegram: callback", log.AttrSub, "tgbot", "user", logUser(c.Sender()), "data", cbInfo)
+			log.Debug("Callback", log.AttrSub, "tgbot", "user", logUser(c.Sender()), "data", cbInfo)
 		}
 		err := handleCallback(c)
 		if err != nil && len(args) > 0 {
-			log.Warn("Telegram: callback failed", log.AttrSub, "tgbot", "user", logUser(c.Sender()), "action", logSafeStr(args[0], 40), "err", err)
+			log.Warn("Callback failed", log.AttrSub, "tgbot", "user", logUser(c.Sender()), "action", logSafeStr(args[0], 40), "err", err)
 		}
 		return err
 	})
@@ -352,10 +352,10 @@ func setBotProfile(b *tele.Bot) {
 			desc = trLang(LangEN, "bot_desc")
 		}
 		if err := b.SetMyShortDescription(short, lang); err != nil {
-			log.Warn("Telegram: SetMyShortDescription failed", log.AttrSub, "tgbot", "lang", lang, "err", err)
+			log.Warn("SetMyShortDescription failed", log.AttrSub, "tgbot", "lang", lang, "err", err)
 		}
 		if err := b.SetMyDescription(desc, lang); err != nil {
-			log.Warn("Telegram: SetMyDescription failed", log.AttrSub, "tgbot", "lang", lang, "err", err)
+			log.Warn("SetMyDescription failed", log.AttrSub, "tgbot", "lang", lang, "err", err)
 		}
 	}
 }

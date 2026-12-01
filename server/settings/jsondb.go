@@ -242,8 +242,8 @@ func writeFileSync(name string, data []byte, perm fs.FileMode) error {
 
 func (v *JsonDB) log(s string, params ...interface{}) {
 	if len(params) > 0 {
-		log.Debug(fmt.Sprintf("JsonDB: %s: %s", s, fmt.Sprint(params...)), log.AttrSub, "settings")
+		log.Debug("JsonDB", log.AttrSub, "settings", "op", s, "args", fmt.Sprint(params...))
 	} else {
-		log.Debug(fmt.Sprintf("JsonDB: %s", s), log.AttrSub, "settings")
+		log.Debug("JsonDB", log.AttrSub, "settings", "op", s)
 	}
 }

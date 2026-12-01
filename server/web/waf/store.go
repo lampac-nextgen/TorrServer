@@ -107,7 +107,7 @@ func loadLists() Snapshot {
 	cfg, _, err := settings.GetWAFConfig()
 	var storageWarnings []Warning
 	if err != nil {
-		log.Error("WAF: load config failed", log.AttrSub, "waf", "err", err)
+		log.Error("Load config failed", log.AttrSub, "waf", "err", err)
 		storageWarnings = append(storageWarnings, Warning{List: "storage", Code: "read_failed"})
 	}
 	whiteBuf := []byte(listToText(cfg.Whitelist))

@@ -88,7 +88,7 @@ func sendFilesList(api tele.API, recipient tele.Recipient, statusMsg *tele.Messa
 		return
 	}
 	if _, err := api.Send(recipient, txt, kbd, tele.ModeHTML, tele.NoPreview); err != nil {
-		log.Warn("Telegram: files send failed", log.AttrSub, "tgbot", "err", err)
+		log.Warn("Files send failed", log.AttrSub, "tgbot", "err", err)
 	}
 }
 
@@ -231,7 +231,7 @@ func editFilesListMessage(c tele.Context, hash string, uid int64, page int) erro
 	host := getHost()
 	txt, kbd := buildFilesListView(t, host, uid, page)
 	if kbd == nil {
-		log.Warn("Telegram: files keyboard is empty", log.AttrSub, "tgbot", "hash", logSafeStr(hash, 20))
+		log.Warn("Files keyboard is empty", log.AttrSub, "tgbot", "hash", logSafeStr(hash, 20))
 		return nil
 	}
 	if c.Callback() == nil || c.Callback().Message == nil {
@@ -243,7 +243,7 @@ func editFilesListMessage(c tele.Context, hash string, uid int64, page int) erro
 		if isMessageNotModified(err) {
 			return nil
 		}
-		log.Warn("Telegram: files edit failed", log.AttrSub, "tgbot", "err", err)
+		log.Warn("Files edit failed", log.AttrSub, "tgbot", "err", err)
 		_, _ = c.Bot().Send(c.Sender(), tr(uid, "error")+":\n"+escapeHtml(err.Error()), tele.ModeHTML)
 		return err
 	}

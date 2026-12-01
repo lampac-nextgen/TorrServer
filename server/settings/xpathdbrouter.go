@@ -122,8 +122,8 @@ func (v *XPathDBRouter) getDBName(db TorrServerDB) string {
 
 func (v *XPathDBRouter) log(s string, params ...interface{}) {
 	if len(params) > 0 {
-		log.Debug(fmt.Sprintf("XPathDBRouter: %s: %s", s, fmt.Sprint(params...)), log.AttrSub, "settings")
+		log.Debug("XPathDBRouter", log.AttrSub, "settings", "op", s, "args", fmt.Sprint(params...))
 	} else {
-		log.Debug(fmt.Sprintf("XPathDBRouter: %s", s), log.AttrSub, "settings")
+		log.Debug("XPathDBRouter", log.AttrSub, "settings", "op", s)
 	}
 }

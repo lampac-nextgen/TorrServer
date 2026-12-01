@@ -23,7 +23,7 @@ func addTorrentFromSpec(c tele.Context, torrSpec *torrent.TorrentSpec, displayLa
 
 	tor, err := torr.AddTorrent(torrSpec, title, poster, "", category)
 	if err != nil {
-		log.Warn("Telegram: add failed", log.AttrSub, "tgbot", "err", err)
+		log.Warn("Add failed", log.AttrSub, "tgbot", "err", err)
 		_, _ = c.Bot().Edit(msg, fmt.Sprintf(tr(c.Sender().ID, "add_error"), err.Error()))
 		return nil, err
 	}
@@ -35,13 +35,13 @@ func addTorrentFromSpec(c tele.Context, torrSpec *torrent.TorrentSpec, displayLa
 	if log.Enabled(log.LevelDebug) {
 		_, _, category, data := tor.Meta()
 		if data != "" || category != "" {
-			log.Debug("Telegram: add meta", log.AttrSub, "tgbot", "data", logSafeStr(data, 60), "category", logSafeStr(category, 40))
+			log.Debug("Add meta", log.AttrSub, "tgbot", "data", logSafeStr(data, 60), "category", logSafeStr(category, 40))
 		}
 	}
 
 	_, _ = c.Bot().Edit(msg, tr(c.Sender().ID, "add_getting_meta"))
 	if !tor.GotInfo() {
-		log.Warn("Telegram: add timed out getting torrent info", log.AttrSub, "tgbot")
+		log.Warn("Add timed out getting torrent info", log.AttrSub, "tgbot")
 		_, _ = c.Bot().Edit(msg, tr(c.Sender().ID, "add_timeout"))
 		return nil, errors.New("timeout connection get torrent info")
 	}
@@ -67,7 +67,7 @@ func addTorrentFromSpec(c tele.Context, torrSpec *torrent.TorrentSpec, displayLa
 }
 
 func addTorrent(c tele.Context, link string) (*torr.Torrent, error) {
-	log.Info("Telegram: add torrent", log.AttrSub, "tgbot", "link", logHashOrTruncate(link))
+	log.Info("Add torrent", log.AttrSub, "tgbot", "link", logHashOrTruncate(link))
 	link = strings.ReplaceAll(link, "&amp;", "&")
 	var torrSpec *torrent.TorrentSpec
 	var title, poster, category string
@@ -83,7 +83,7 @@ func addTorrent(c tele.Context, link string) (*torr.Torrent, error) {
 		torrSpec, err = utils.ParseLink(link)
 	}
 	if err != nil {
-		log.Warn("Telegram: add parse failed", log.AttrSub, "tgbot", "err", err)
+		log.Warn("Add parse failed", log.AttrSub, "tgbot", "err", err)
 		return nil, err
 	}
 	return addTorrentFromSpec(c, torrSpec, link, title, poster, category)
@@ -95,18 +95,18 @@ func addTorrentFromDocument(c tele.Context, doc *tele.Document) (*torr.Torrent, 
 	}
 	reader, err := c.Bot().File(&doc.File)
 	if err != nil {
-		log.Warn("Telegram: add document getfile failed", log.AttrSub, "tgbot", "err", err)
+		log.Warn("Add document getfile failed", log.AttrSub, "tgbot", "err", err)
 		return nil, err
 	}
 	defer func() { _ = reader.Close() }()
 	data, err := io.ReadAll(reader)
 	if err != nil {
-		log.Warn("Telegram: add document read failed", log.AttrSub, "tgbot", "err", err)
+		log.Warn("Add document read failed", log.AttrSub, "tgbot", "err", err)
 		return nil, err
 	}
 	torrSpec, err := utils.ParseFromBytes(data)
 	if err != nil {
-		log.Warn("Telegram: add document parse failed", log.AttrSub, "tgbot", "err", err)
+		log.Warn("Add document parse failed", log.AttrSub, "tgbot", "err", err)
 		return nil, err
 	}
 	displayLabel := doc.FileName

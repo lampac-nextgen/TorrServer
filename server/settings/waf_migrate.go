@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -77,10 +76,8 @@ func MigrateWAFLists() {
 		}
 	}
 
-	log.Info(fmt.Sprintf(
-		"WAF: migrated legacy %s/%s (%d white, %d black) → settings.json; backups: %s",
-		legacyWIPFile, legacyBIPFile, len(whitelist), len(blacklist), strings.Join(backups, ", "),
-	), log.AttrSub, "settings")
+	log.Info("Migrated legacy WAF lists to settings.json", log.AttrSub, "settings",
+		"whitelist", len(whitelist), "blacklist", len(blacklist), "backups", strings.Join(backups, ", "))
 }
 
 func fileExists(path string) bool {

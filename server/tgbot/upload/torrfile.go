@@ -65,7 +65,7 @@ func NewTorrFile(wrk *Worker, stFile *state.TorrentFileStat) (*TorrFile, error) 
 		return nil, fmt.Errorf("file with id %v not found", stFile.Id)
 	}
 	if int64(sets.MaxSize) > 0 && file.Length() > int64(sets.MaxSize) {
-		log.Warn("Telegram: upload skipped, file exceeds the max size", log.AttrSub, "tgbot", "file", file.DisplayPath(), "max", sets.MaxSize)
+		log.Warn("Upload skipped, file exceeds the max size", log.AttrSub, "tgbot", "file", file.DisplayPath(), "max", sets.MaxSize)
 		return nil, fmt.Errorf("file size exceeded max allowed %d bytes", sets.MaxSize)
 	}
 

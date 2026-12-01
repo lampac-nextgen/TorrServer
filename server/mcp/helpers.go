@@ -150,5 +150,5 @@ func fileInfos(base string, st *state.TorrentStatus) []fileInfo {
 }
 
 func logAdd(link string) {
-	log.Info("MCP: add torrent", log.AttrSub, "mcp", "link", log.SafeLink(link))
+	log.Info("Add torrent", log.AttrSub, "mcp", "link", log.SafeLink(link))
 }
