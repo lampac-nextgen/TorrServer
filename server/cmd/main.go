@@ -272,7 +272,7 @@ func watchDir(dir string, stop <-chan struct{}) {
 			func() { // Open an anonymous function to isolate processing context per file.
 				defer func() { // Deferred execution of a safety function that always runs at the end (even in case of panic).
 					if r := recover(); r != nil { // Catch critical runtime errors (panic) during torrent processing.
-						log.TLogln("Recovered from panic in watchTDir:", r) // Log recovered panic to prevent full service crash.
+						log.With(log.AttrSub, "watchdir", "file", event.Name).Panic("Recovered from panic in watchTDir", r) // Log the panic with its stack to prevent full service crash.
 					}
 				}()
 
