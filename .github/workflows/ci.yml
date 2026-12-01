@@ -18,7 +18,7 @@ permissions:
 # Job graph (see docs/testing.md):
 #
 #   changes ─┬─ lint ─────────────┐
-#            ├─ test-shard ×2 ─ test (coverage merge) ─┤
+#            ├─ test ─────────────┤
 #            ├─ bench ────────────┤
 #            ├─ goreleaser-check ─┤
 #            ├─ web-check ─┐      │
@@ -149,17 +149,12 @@ jobs:
       - name: golangci-lint run
         run: golangci-lint run ./...
 
-  # The race run is split in two. Each shard writes its own coverage profile; `test` merges them.
-  test-shard:
-    name: Race tests (shard ${{ matrix.shard }}/2)
+  test:
+    name: Race Tests & Coverage
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -167,44 +162,16 @@ jobs:
       - name: Set up Go
         uses: ./.github/actions/setup-go
         with:
-          build-cache: test-${{ matrix.shard }}
+          build-cache: test
 
       - name: Run unit tests with race detector
-        run: make test SHARD=${{ matrix.shard }} SHARDS=2 COVER_OUT=coverage-${{ matrix.shard }}.out
-
-      - name: Upload coverage profile
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: coverage-${{ matrix.shard }}
-          path: server/coverage-${{ matrix.shard }}.out
-          retention-days: 14
-          if-no-files-found: ignore
-
-  # Keeps the name of the old single job so an existing required-check rule still matches.
-  test:
-    name: Race Tests & Coverage
-    needs: [changes, test-shard]
-    if: needs.changes.outputs.go == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Download coverage profiles
-        uses: actions/download-artifact@v8
-        with:
-          pattern: coverage-*
-          path: server
-          merge-multiple: true
+        run: make test
 
       - name: Enforce coverage gate
         id: coverage
         uses: vladopajic/go-test-coverage@v2
         with:
           config: .testcoverage.yml
-          profile: server/coverage-1.out,server/coverage-2.out
 
       - name: Coverage summary
         if: always() && steps.coverage.outputs.total-coverage != ''
@@ -214,6 +181,15 @@ jobs:
             echo
             echo "${{ steps.coverage.outputs.total-coverage }}% · floor 70%"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: server/coverage.out
+          retention-days: 14
+          if-no-files-found: ignore
 
   # Split from `test` so the benchmarks run beside the race tests, not after them.
   # A failed `make bench` still fails the gate; only the regression alert is advisory.
@@ -578,7 +554,7 @@ jobs:
     name: CI gate
     runs-on: ubuntu-26.04
     timeout-minutes: 5
-    needs: [changes, lint, test-shard, test, bench, goreleaser-check, web, build]
+    needs: [changes, lint, test, bench, goreleaser-check, web, build]
     if: always()
     steps:
       - name: Every required job passed or was skipped
