@@ -21,9 +21,7 @@ type JsonDB struct {
 	filenameExtension string
 	fileMode          fs.FileMode
 	xPathDelimeter    string
-	// codec for the file body. YAML reads JSON too, so Set takes the JSON value as is.
-	marshal   func(any) ([]byte, error)
-	unmarshal func([]byte, any) error
+	yaml              bool // the file is YAML (see yamlcodec.go), not JSON
 }
 
 var (
@@ -42,8 +40,6 @@ func NewJsonDB() TorrServerDB {
 		filenameExtension: ".json",
 		fileMode:          fs.FileMode(0o666),
 		xPathDelimeter:    "/",
-		marshal:           func(o any) ([]byte, error) { return json.MarshalIndent(o, "", "  ") },
-		unmarshal:         json.Unmarshal,
 	}
 	return globalJsonDB
 }
@@ -56,24 +52,31 @@ func NewYamlDB() TorrServerDB {
 		filenameExtension: ".yaml",
 		fileMode:          fs.FileMode(0o666),
 		xPathDelimeter:    "/",
-		marshal:           yaml.Marshal,
-		unmarshal:         yaml.Unmarshal,
+		yaml:              true,
 	}
 }
 
-// decode and encode fall back to JSON for a JsonDB built without a codec.
+// decode reads a file body.
 func (v *JsonDB) decode(b []byte, o any) error {
-	if v.unmarshal == nil {
-		return json.Unmarshal(b, o)
+	if v.yaml {
+		return yaml.Unmarshal(b, o)
 	}
-	return v.unmarshal(b, o)
+	return json.Unmarshal(b, o)
 }
 
-func (v *JsonDB) encode(o any) ([]byte, error) {
-	if v.marshal == nil {
-		return json.MarshalIndent(o, "", "  ")
+// parseValue reads a value handed to Set, which is always JSON.
+func (v *JsonDB) parseValue(b []byte, o *map[string]interface{}) error {
+	if v.yaml {
+		return parseJSONForYAML(b, o)
 	}
-	return v.marshal(o)
+	return json.Unmarshal(b, o)
+}
+
+func (v *JsonDB) encode(o map[string]interface{}) ([]byte, error) {
+	if v.yaml {
+		return encodeYAML(o)
+	}
+	return json.MarshalIndent(o, "", "  ")
 }
 
 func (v *JsonDB) CloseDB() {
@@ -83,7 +86,7 @@ func (v *JsonDB) CloseDB() {
 func (v *JsonDB) Set(xPath, name string, value []byte) {
 	var err error = nil
 	jsonObj := map[string]interface{}{}
-	if err := v.decode(value, &jsonObj); err == nil {
+	if err := v.parseValue(value, &jsonObj); err == nil {
 		if filename, err := v.xPathToFilename(xPath); err == nil {
 			v.lock(filename)
 			defer v.unlock(filename)
