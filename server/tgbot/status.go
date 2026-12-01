@@ -55,7 +55,7 @@ func cmdStatus(c tele.Context) error {
 		if t == nil {
 			return c.Send(tr(c.Sender().ID, "torrent_not_found") + ":\n<code>" + hash + "</code>")
 		}
-		log.TLogln("tg status cmd", logUser(c.Sender()), logSafeStr(torrentTitle(t), 40), hash)
+		log.Info("Telegram: status command", log.AttrSub, "tgbot", "user", logUser(c.Sender()), "title", logSafeStr(torrentTitle(t), 40), "hash", hash)
 		if !t.WaitInfo() {
 			msg, err := c.Bot().Send(c.Sender(), tr(c.Sender().ID, "status_waiting"))
 			if err != nil {
@@ -120,7 +120,7 @@ func sendStatusAllPage(c tele.Context, page int) error {
 
 	kbd := &tele.ReplyMarkup{InlineKeyboard: [][]tele.InlineButton{navRow}}
 	if err := c.Send(msg, kbd); err != nil {
-		log.TLogln("tg status all send err", err)
+		log.Warn("Telegram: status all send failed", log.AttrSub, "tgbot", "err", err)
 		return err
 	}
 	return nil
@@ -170,7 +170,7 @@ func sendStatus(c tele.Context, t *torr.Torrent) error {
 		return err
 	}
 	if t != nil {
-		log.TLogln("tg status sent", logUserID(uid), logSafeStr(torrentTitle(t), 40), hash)
+		log.Info("Telegram: status sent", log.AttrSub, "tgbot", "user", logUserID(uid), "title", logSafeStr(torrentTitle(t), 40), "hash", hash)
 		go refreshStatusLoop(c.Bot(), msg, hash, uid)
 	}
 	return nil
@@ -247,7 +247,7 @@ func refreshStatusLoop(api tele.API, msg *tele.Message, hash string, uid int64) 
 				if strings.Contains(errStr, "message to edit not found") {
 					return
 				}
-				log.TLogln("tg status refresh err", err)
+				log.Warn("Telegram: status refresh failed", log.AttrSub, "tgbot", "err", err)
 				return
 			}
 		}
@@ -293,7 +293,7 @@ func waitForInfoAndUpdateStatus(api tele.API, msg *tele.Message, hash string, ui
 		txt = "<b>" + escapeHtml(torrentTitle(t)) + "</b>\n" + tr(uid, "status_label") + ": " + t.Stat.String()
 	}
 	if _, err := api.Edit(msg, txt, statusKeyboard(uid, hash, true), tele.ModeHTML); err != nil {
-		log.TLogln("tg status wait edit err", err)
+		log.Warn("Telegram: status wait edit failed", log.AttrSub, "tgbot", "err", err)
 		return
 	}
 	go refreshStatusLoop(api, msg, hash, uid)
@@ -306,7 +306,7 @@ func callbackStatusRefresh(c tele.Context, hash string) error {
 	}
 	t := torr.GetTorrent(hash)
 	if t != nil {
-		log.TLogln("tg status refresh", logUserID(uid), logSafeStr(torrentTitle(t), 40), hash)
+		log.Debug("Telegram: status refresh", log.AttrSub, "tgbot", "user", logUserID(uid), "title", logSafeStr(torrentTitle(t), 40), "hash", hash)
 	}
 	if t == nil {
 		return c.Respond(&tele.CallbackResponse{Text: tr(uid, "torrent_not_found")})
@@ -323,7 +323,7 @@ func callbackStatusStop(c tele.Context, hash string) error {
 	uid := c.Sender().ID
 	if hash != "" {
 		if t := torr.GetTorrent(hash); t != nil {
-			log.TLogln("tg status stop", logUserID(uid), logSafeStr(torrentTitle(t), 40), hash)
+			log.Info("Telegram: status stop", log.AttrSub, "tgbot", "user", logUserID(uid), "title", logSafeStr(torrentTitle(t), 40), "hash", hash)
 		}
 	}
 	if c.Callback().Message != nil {

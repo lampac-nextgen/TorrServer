@@ -169,10 +169,10 @@ func showMoreHub(c tele.Context, section string, edit bool) error {
 		if err == nil {
 			return nil
 		}
-		log.TLogln("tg more hub edit err", err)
+		log.Warn("Telegram: more hub edit failed", log.AttrSub, "tgbot", "err", err)
 	}
 	if err := c.Send(text, kbd, tele.ModeHTML); err != nil {
-		log.TLogln("tg more hub send err", err)
+		log.Warn("Telegram: more hub send failed", log.AttrSub, "tgbot", "err", err)
 		return err
 	}
 	return nil
@@ -276,7 +276,7 @@ func miniAppURL() string {
 
 func setupMenuButton(b *tele.Bot) {
 	if err := b.SetMenuButton(nil, chatMenuButton()); err != nil {
-		log.TLogln("tg SetMenuButton", err)
+		log.Warn("Telegram: SetMenuButton failed", log.AttrSub, "tgbot", "err", err)
 	}
 }
 

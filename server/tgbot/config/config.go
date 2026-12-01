@@ -37,7 +37,7 @@ func LoadConfig() {
 	}
 	err = json.Unmarshal(buf, &Cfg)
 	if err != nil {
-		log.TLogln("tg config read err", err)
+		log.Warn("Telegram: config read failed", log.AttrSub, "tgbot", "err", err)
 		Cfg.WhiteIds = []int64{}
 		Cfg.BlackIds = []int64{}
 	}

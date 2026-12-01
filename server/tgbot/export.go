@@ -94,7 +94,7 @@ func sendExportPage(c tele.Context, page int) error {
 
 	kbd := &tele.ReplyMarkup{InlineKeyboard: [][]tele.InlineButton{navRow}}
 	if err := c.Send(msg, kbd); err != nil {
-		log.TLogln("tg export send err", err)
+		log.Warn("Telegram: export send failed", log.AttrSub, "tgbot", "err", err)
 		return err
 	}
 	return nil

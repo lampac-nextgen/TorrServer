@@ -163,12 +163,12 @@ func sendListHub(c tele.Context, page int, cat string, edit bool) error {
 			return nil
 		}
 		if err != nil {
-			log.TLogln("tg list hub edit err", err)
+			log.Warn("Telegram: list hub edit failed", log.AttrSub, "tgbot", "err", err)
 		}
 		return err
 	}
 	if err := c.Send(txt, m, tele.ModeHTML); err != nil {
-		log.TLogln("tg list hub send err", err)
+		log.Warn("Telegram: list hub send failed", log.AttrSub, "tgbot", "err", err)
 		return err
 	}
 	return nil
@@ -268,7 +268,7 @@ func showTorrentCard(c tele.Context, hash string, nav string, edit bool) error {
 	if !edit && isPosterURL(poster) {
 		photo := &tele.Photo{File: tele.FromURL(poster), Caption: msg}
 		if err := c.Send(photo, m, tele.ModeHTML); err != nil {
-			log.TLogln("tg poster send err", err)
+			log.Warn("Telegram: poster send failed", log.AttrSub, "tgbot", "err", err)
 		} else {
 			return nil
 		}

@@ -113,7 +113,7 @@ func setBotCommands(b *tele.Bot) error {
 	if config.Cfg != nil {
 		for _, id := range config.Cfg.WhiteIds {
 			if err := setMemberCommands(b, id, getUserLang(id)); err != nil {
-				log.TLogln("tg setcmd admin", id, err)
+				log.Warn("Telegram: set admin commands failed", log.AttrSub, "tgbot", "uid", id, "err", err)
 			}
 		}
 	}
@@ -141,7 +141,7 @@ func setUserSlashCommands(c tele.Context) {
 	}
 	uid := c.Sender().ID
 	if err := setMemberCommands(c.Bot(), uid, getUserLang(uid)); err != nil {
-		log.TLogln("tg setcmd user", uid, err)
+		log.Warn("Telegram: set user commands failed", log.AttrSub, "tgbot", "uid", uid, "err", err)
 	}
 }
 

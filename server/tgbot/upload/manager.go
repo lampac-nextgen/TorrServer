@@ -104,7 +104,7 @@ func (m *Manager) AddRange(c tele.Context, hash string, from, to int) {
 		if err == nil {
 			break
 		}
-		log.TLogln("tg upload retry", i+1, "/", 20)
+		log.Debug("Telegram: upload retry", log.AttrSub, "tgbot", "attempt", i+1, "of", 20)
 		if i < 19 {
 			backoff := time.Duration(1<<uint(i)) * 100 * time.Millisecond
 			if backoff > 5*time.Second {
@@ -115,7 +115,7 @@ func (m *Manager) AddRange(c tele.Context, hash string, from, to int) {
 	}
 
 	if err != nil {
-		log.TLogln("tg upload send err", err)
+		log.Warn("Telegram: upload send failed", log.AttrSub, "tgbot", "err", err)
 		return
 	}
 
@@ -308,7 +308,7 @@ func uploadFile(wrk *Worker, file *state.TorrentFileStat, fi, fc int) error {
 		if err == nil || errors.Is(err, ErrStopped) {
 			break
 		}
-		log.TLogln("tg upload retry", i+1, "/", 20)
+		log.Debug("Telegram: upload retry", log.AttrSub, "tgbot", "attempt", i+1, "of", 20)
 		if i < 19 {
 			backoff := time.Duration(1<<uint(i)) * 100 * time.Millisecond
 			if backoff > 5*time.Second {
