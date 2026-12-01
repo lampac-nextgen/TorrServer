@@ -110,6 +110,8 @@ export interface BTSets {
   TrackTimecode?: boolean
   StoreSettingsInJson?: boolean
   StoreViewedInJson?: boolean
+  SettingsStorage?: string
+  ViewedStorage?: string
   [key: string]: unknown
 }
 

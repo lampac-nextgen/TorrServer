@@ -194,7 +194,7 @@ Flags agents touch most often: `-p` `-i` `-d` `-l` `-w` `-r` (`--rdb`) `-a` (`--
 Process env read by Go:
 
 - `TS_MIGRATION_MODE` forces `SmartMigrate`.
-- `TS_SETTINGS_STORAGE=json|bbolt` and `TS_VIEWED_STORAGE=json|bbolt` apply only when no settings row exists yet. Defaults: settings JSON, viewed bbolt.
+- `TS_SETTINGS_STORAGE=yaml|json|bbolt` and `TS_VIEWED_STORAGE=yaml|json|bbolt` apply only when no settings row exists yet. Defaults: settings YAML, viewed bbolt.
 - `SSL_CERT_FILE` / `SSL_CERT_DIR` on Linux. `configureCARoots` will not override a value the user already set.
 - `GODEBUG=madvdontneed=1` is the container default so dropped piece RAM returns to the OS.
 - `GOMEMLIMIT` is unset by default and passed through Compose. Playback with a 64MiB cache measured ~127MiB vs ~29MiB idle; the limit makes GC run sooner. It is documentation, not a code default: a limit below the live cache makes GC spin.

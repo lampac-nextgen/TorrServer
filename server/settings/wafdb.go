@@ -22,8 +22,56 @@ type WAFConfig struct {
 	Referers  []string `json:"referers"`
 }
 
-// GetWAFConfig reads the top-level waf object from settings.json.
+// SettingsDB is the store behind the "Settings" bucket, wherever the settings live
+// (YAML, JSON or BBolt). Before InitSets it is the settings.json file.
+func SettingsDB() TorrServerDB {
+	if tdb != nil {
+		return tdb
+	}
+	if settingsClosed {
+		return nil
+	}
+	return NewJsonDB()
+}
+
+// settingsFileError reports a settings file that does not parse. The routed store
+// answers "no entry" for it, which must not be taken as an empty WAF config.
+func settingsFileError() error {
+	var db TorrServerDB
+	switch routedSettings {
+	case StorageYAML:
+		db = NewYamlDB()
+	case StorageJSON:
+		db = NewJsonDB()
+	default:
+		return nil
+	}
+	f, ok := db.(*JsonDB)
+	if !ok {
+		return nil
+	}
+	filename, err := f.xPathToFilename(wafXPath)
+	if err != nil {
+		return err
+	}
+	f.lock(filename)
+	defer f.unlock(filename)
+	_, err = f.readJsonFileAsMap(filename)
+	return err
+}
+
+// GetWAFConfig reads the waf entry of the settings store.
 func GetWAFConfig() (WAFConfig, bool, error) {
+	if tdb != nil {
+		if err := settingsFileError(); err != nil {
+			return WAFConfig{}, false, err
+		}
+		raw := tdb.Get(wafXPath, wafConfigKey)
+		if raw == nil {
+			return normalizeWAFConfig(WAFConfig{}), false, nil
+		}
+		return decodeWAFConfig(raw)
+	}
 	db, ok := NewJsonDB().(*JsonDB)
 	if !ok {
 		return WAFConfig{}, false, errors.New("settings JSON database unavailable")
@@ -43,6 +91,10 @@ func GetWAFConfig() (WAFConfig, bool, error) {
 	if !found {
 		return normalizeWAFConfig(WAFConfig{}), false, nil
 	}
+	return decodeWAFConfig(raw)
+}
+
+func decodeWAFConfig(raw []byte) (WAFConfig, bool, error) {
 	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 		return WAFConfig{}, false, errors.New("waf setting must be an object")
 	}
@@ -56,11 +108,21 @@ func GetWAFConfig() (WAFConfig, bool, error) {
 	return normalizeWAFConfig(cfg), true, nil
 }
 
-// SetWAFConfig replaces the complete waf object in settings.json while
-// preserving every unrelated top-level setting.
+// SetWAFConfig replaces the complete waf object while preserving every unrelated setting.
 func SetWAFConfig(cfg WAFConfig) error {
 	if ReadOnly {
 		return errors.New("read-only mode")
+	}
+	if tdb != nil {
+		if err := settingsFileError(); err != nil {
+			return err
+		}
+		data, err := json.Marshal(normalizeWAFConfig(cfg))
+		if err != nil {
+			return err
+		}
+		tdb.Set(wafXPath, wafConfigKey, data)
+		return nil
 	}
 	db, ok := NewJsonDB().(*JsonDB)
 	if !ok {

@@ -17,7 +17,7 @@ export interface StorageSettingsPanelProps {
   onBackendsChange: (next: StorageSettings) => void
 }
 
-/** Where BT settings + viewed history are persisted (JSON file vs. BBolt DB). */
+/** Where BT settings + viewed history are persisted (YAML or JSON file vs. BBolt DB). */
 export default function StorageSettingsPanel({ backends, onBackendsChange }: StorageSettingsPanelProps) {
   const { t } = useTranslation()
 
@@ -43,6 +43,7 @@ export default function StorageSettingsPanel({ backends, onBackendsChange }: Sto
           </Select.Trigger>
           <Select.Popover>
             <ListBox>
+              <ListBox.Item id='yaml'>{t('SettingsDialog.YamlFile')} (settings.yaml)</ListBox.Item>
               <ListBox.Item id='json'>{t('SettingsDialog.JsonFile')} (settings.json)</ListBox.Item>
               <ListBox.Item id='bbolt'>{t('SettingsDialog.BBoltDatabase')} (config.db)</ListBox.Item>
             </ListBox>
@@ -61,6 +62,7 @@ export default function StorageSettingsPanel({ backends, onBackendsChange }: Sto
           <Select.Popover>
             <ListBox>
               <ListBox.Item id='bbolt'>{t('SettingsDialog.BBoltDatabase')} (config.db)</ListBox.Item>
+              <ListBox.Item id='yaml'>{t('SettingsDialog.YamlFile')} (viewed.yaml)</ListBox.Item>
               <ListBox.Item id='json'>{t('SettingsDialog.JsonFile')} (viewed.json)</ListBox.Item>
             </ListBox>
           </Select.Popover>
