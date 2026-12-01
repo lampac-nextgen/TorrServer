@@ -69,3 +69,21 @@ func TestYamlDBValuesAndKeysSurvive(t *testing.T) {
 		t.Errorf("keys %v", l)
 	}
 }
+
+// A key the YAML writer cannot take is an error and leaves the file as it was.
+func TestYamlDBKeyNeedingQuotesIsRefused(t *testing.T) {
+	old := Path
+	Path = t.TempDir()
+	t.Cleanup(func() { Path = old })
+	db := NewYamlDB()
+	db.Set("Settings", "ok", []byte(`{"a":1}`))
+	for _, bad := range []string{"tab\there", ".inf", "line\nbreak"} {
+		db.Set("Settings", "bad", []byte(`{"`+strings.ReplaceAll(strings.ReplaceAll(bad, "\t", `\t`), "\n", `\n`)+`":1}`))
+		if db.Get("Settings", "bad") != nil {
+			t.Errorf("key %q was written", bad)
+		}
+	}
+	if db.Get("Settings", "ok") == nil {
+		t.Fatal("earlier entry lost")
+	}
+}

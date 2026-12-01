@@ -3,6 +3,7 @@ package settings
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"sort"
 
 	"github.com/goccy/go-yaml"
@@ -58,12 +59,22 @@ func (q quoted) MarshalYAML() ([]byte, error) { return json.Marshal(string(q)) }
 
 // encodeYAML writes the tree as YAML with sorted keys. A string that the YAML library
 // would not read back as the same string (a tab, ".inf", a number or a bool as text)
-// is quoted, so values and keys survive a round trip.
-func encodeYAML(o map[string]interface{}) ([]byte, error) {
-	return yaml.Marshal(yamlTree(o))
+// is quoted, so values survive a round trip. A key like that is an error: the library
+// takes keys as plain strings only, and it panics on anything else.
+func encodeYAML(o map[string]interface{}) (out []byte, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			out, err = nil, fmt.Errorf("yaml encode: %v", r)
+		}
+	}()
+	tree, err := yamlTree(o)
+	if err != nil {
+		return nil, err
+	}
+	return yaml.Marshal(tree)
 }
 
-func yamlTree(v any) any {
+func yamlTree(v any) (any, error) {
 	switch t := v.(type) {
 	case map[string]interface{}:
 		keys := make([]string, 0, len(t))
@@ -73,19 +84,30 @@ func yamlTree(v any) any {
 		sort.Strings(keys)
 		out := make(yaml.MapSlice, 0, len(keys))
 		for _, k := range keys {
-			out = append(out, yaml.MapItem{Key: safeString(k), Value: yamlTree(t[k])})
+			if !keyRoundTrips(k) {
+				return nil, fmt.Errorf("key %q cannot be written as a YAML key", k)
+			}
+			val, err := yamlTree(t[k])
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, yaml.MapItem{Key: k, Value: val})
 		}
-		return out
+		return out, nil
 	case []interface{}:
 		out := make([]interface{}, len(t))
 		for i, e := range t {
-			out[i] = yamlTree(e)
+			val, err := yamlTree(e)
+			if err != nil {
+				return nil, err
+			}
+			out[i] = val
 		}
-		return out
+		return out, nil
 	case string:
-		return safeString(t)
+		return safeString(t), nil
 	}
-	return v
+	return v, nil
 }
 
 func safeString(s string) any {
@@ -104,4 +126,24 @@ func safeString(s string) any {
 		return quoted(s)
 	}
 	return s
+}
+
+// keyRoundTrips tests a key as a key: a string that reads back fine as a value (a
+// newline, for one) can still come back wrong, or as a different node, in key position.
+func keyRoundTrips(k string) (ok bool) {
+	defer func() {
+		if recover() != nil {
+			ok = false
+		}
+	}()
+	b, err := yaml.Marshal(yaml.MapSlice{{Key: k, Value: 1}})
+	if err != nil {
+		return false
+	}
+	var back map[string]any
+	if err := yaml.Unmarshal(b, &back); err != nil || len(back) != 1 {
+		return false
+	}
+	_, ok = back[k]
+	return ok
 }
