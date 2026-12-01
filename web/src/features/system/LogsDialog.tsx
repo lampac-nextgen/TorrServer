@@ -119,7 +119,11 @@ export default function LogsDialog({ open, onClose }: LogsDialogProps) {
             }
       }
     >
-      <Modal.Header className='flex shrink-0 flex-row items-center gap-2'>
+      {/* The header reserves 56px on the right for the absolute close button; ours is in the row, so full screen takes that back. */}
+      <Modal.Header
+        className='flex shrink-0 flex-row items-center gap-2'
+        style={isFullScreen ? { paddingInlineEnd: 16 } : undefined}
+      >
         <Modal.Heading className='min-w-0 flex-1 truncate'>{t('Logs')}</Modal.Heading>
         <Button
           isIconOnly
@@ -141,10 +145,11 @@ export default function LogsDialog({ open, onClose }: LogsDialogProps) {
         >
           {isFetching ? <Spinner size='sm' color='current' /> : <RefreshCw {...iconMenu} aria-hidden />}
         </Button>
-        <Modal.CloseTrigger aria-label={t('Close')} className='shrink-0' />
+        <Modal.CloseTrigger aria-label={t('Close')} className='shrink-0' style={{ position: 'static' }} />
       </Modal.Header>
 
-      <div className='flex shrink-0 flex-wrap items-center gap-2 px-6 pb-2'>
+      {/* Full screen has no dialog padding: the header carries its own 16px, so the filters do too. */}
+      <div className={`flex shrink-0 flex-wrap items-center gap-2 pb-2 ${isFullScreen ? 'px-4' : ''}`}>
         <label className='flex items-center gap-1.5 text-xs text-muted'>
           {t('LogsShow')}
           <select
@@ -223,7 +228,7 @@ export default function LogsDialog({ open, onClose }: LogsDialogProps) {
               followRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
             }}
             aria-label={t('Logs')}
-            className='h-full overflow-y-auto overscroll-contain bg-surface-secondary'
+            className='mx-[3px] h-full overflow-y-auto overscroll-contain bg-surface-secondary'
           >
             {entries.map((e, i) => (
               <LogRow key={`${e.time}-${i}`} entry={e} />
