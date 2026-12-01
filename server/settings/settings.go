@@ -101,6 +101,8 @@ func InitSets(readOnly, searchWA bool) error {
 		log.Error("Open settings DB failed", log.AttrSub, "settings", "err", err)
 		return err
 	}
+	yamlDB := NewYamlDB()
+	dbs := dbSet{bbolt: bboltDB, json: jsonDB, yaml: yamlDB}
 
 	// Optional forced migration (for manual control)
 	if migrationMode := os.Getenv("TS_MIGRATION_MODE"); migrationMode != "" {
@@ -111,13 +113,13 @@ func InitSets(readOnly, searchWA bool) error {
 	}
 
 	// Determine storage preferences
-	settingsStoragePref, viewedStoragePref := determineStoragePreferences(bboltDB, jsonDB)
+	settingsStoragePref, viewedStoragePref := determineStoragePreferences(bboltDB, jsonDB, yamlDB)
 
 	// Apply migrations (clean, one-way)
-	applyCleanMigrations(bboltDB, jsonDB, settingsStoragePref, viewedStoragePref)
+	applyCleanMigrations(dbs, settingsStoragePref, viewedStoragePref)
 
 	// Setup routing
-	setupDatabaseRouting(bboltDB, jsonDB, settingsStoragePref, viewedStoragePref)
+	setupDatabaseRouting(dbs, settingsStoragePref, viewedStoragePref)
 
 	// Load settings
 	loadBTSets()
@@ -126,9 +128,8 @@ func InitSets(readOnly, searchWA bool) error {
 	}
 
 	// Update preferences if they changed
-	if BTsets != nil && (BTsets.StoreSettingsInJson != settingsStoragePref || BTsets.StoreViewedInJson != viewedStoragePref) {
-		BTsets.StoreSettingsInJson = settingsStoragePref
-		BTsets.StoreViewedInJson = viewedStoragePref
+	if BTsets != nil && (BTsets.SettingsKind() != settingsStoragePref || BTsets.ViewedKind() != viewedStoragePref) {
+		BTsets.SettingsStorage, BTsets.ViewedStorage = settingsStoragePref, viewedStoragePref
 		SetBTSets(BTsets)
 	}
 
@@ -141,48 +142,91 @@ func InitSets(readOnly, searchWA bool) error {
 	return nil
 }
 
-func determineStoragePreferences(bboltDB, jsonDB TorrServerDB) (settingsInJson, viewedInJson bool) {
-	// Try to load existing settings first
-	if existing := loadExistingSettings(bboltDB, jsonDB); existing != nil {
-		if IsDebug() {
-			log.Debug("Found settings", log.AttrSub, "settings", "settings_in_json", existing.StoreSettingsInJson, "viewed_in_json", existing.StoreViewedInJson)
-		}
-		// Check if these are actually set or just default zero values
-		// For now, trust the stored values
-		return existing.StoreSettingsInJson, existing.StoreViewedInJson
-	}
+// Storage backends for settings and viewed. Torrents always live in bbolt.
+const (
+	StorageYAML  = "yaml"
+	StorageJSON  = "json"
+	StorageBBolt = "bbolt"
+)
 
-	// Defaults (if not set by user)
-	settingsInJson = true // JSON for settings (easy editable)
-	viewedInJson = false  // BBolt for viewed (performance)
-
-	// Environment overrides
-	if env := os.Getenv("TS_SETTINGS_STORAGE"); env != "" {
-		settingsInJson = (env == "json")
-	}
-	if env := os.Getenv("TS_VIEWED_STORAGE"); env != "" {
-		viewedInJson = (env == "json")
-	}
-
-	if IsDebug() {
-		log.Debug("Using flags", log.AttrSub, "settings", "settings_in_json", settingsInJson, "viewed_in_json", viewedInJson)
-	}
-	return settingsInJson, viewedInJson
+func validStorage(s string) bool {
+	return s == StorageYAML || s == StorageJSON || s == StorageBBolt
 }
 
-func loadExistingSettings(bboltDB, jsonDB TorrServerDB) *BTSets {
-	// Try JSON first
-	if buf := jsonDB.Get("Settings", "BitTorr"); buf != nil {
-		var sets BTSets
-		if err := json.Unmarshal(buf, &sets); err == nil {
-			return &sets
-		}
+// storageKind prefers the explicit name and falls back to the old "in JSON" flag,
+// which is all a settings row written before YAML support has.
+func storageKind(name string, inJSON bool) string {
+	switch {
+	case validStorage(name):
+		return name
+	case inJSON:
+		return StorageJSON
 	}
-	// Try BBolt
-	if buf := bboltDB.Get("Settings", "BitTorr"); buf != nil {
-		var sets BTSets
-		if err := json.Unmarshal(buf, &sets); err == nil {
-			return &sets
+	return StorageBBolt
+}
+
+// SettingsKind is the backend the settings are stored in.
+func (s *BTSets) SettingsKind() string { return storageKind(s.SettingsStorage, s.StoreSettingsInJson) }
+
+// ViewedKind is the backend the viewed history is stored in.
+func (s *BTSets) ViewedKind() string { return storageKind(s.ViewedStorage, s.StoreViewedInJson) }
+
+type dbSet struct{ bbolt, json, yaml TorrServerDB }
+
+func (d dbSet) pick(kind string) TorrServerDB {
+	switch kind {
+	case StorageYAML:
+		return d.yaml
+	case StorageJSON:
+		return d.json
+	}
+	return d.bbolt
+}
+
+func openDBs() (dbSet, error) {
+	d := dbSet{bbolt: NewTDB(), json: NewJsonDB(), yaml: NewYamlDB()}
+	if d.bbolt == nil {
+		return d, errors.New("failed to open BBolt DB")
+	}
+	return d, nil
+}
+
+func envStorage(name, def string) string {
+	switch env := os.Getenv(name); env {
+	case "":
+		return def
+	case StorageYAML, StorageJSON:
+		return env
+	}
+	return StorageBBolt
+}
+
+func determineStoragePreferences(bboltDB, jsonDB, yamlDB TorrServerDB) (settingsKind, viewedKind string) {
+	// Try to load existing settings first
+	if existing := loadExistingSettings(bboltDB, jsonDB, yamlDB); existing != nil {
+		if IsDebug() {
+			log.Debug("Found settings", log.AttrSub, "settings", "settings_storage", existing.SettingsKind(), "viewed_storage", existing.ViewedKind())
+		}
+		return existing.SettingsKind(), existing.ViewedKind()
+	}
+
+	// Defaults (if not set by user): YAML for settings (easy editable), BBolt for viewed (performance)
+	settingsKind = envStorage("TS_SETTINGS_STORAGE", StorageYAML)
+	viewedKind = envStorage("TS_VIEWED_STORAGE", StorageBBolt)
+
+	if IsDebug() {
+		log.Debug("Using flags", log.AttrSub, "settings", "settings_storage", settingsKind, "viewed_storage", viewedKind)
+	}
+	return settingsKind, viewedKind
+}
+
+func loadExistingSettings(bboltDB, jsonDB, yamlDB TorrServerDB) *BTSets {
+	for _, db := range []TorrServerDB{jsonDB, yamlDB, bboltDB} {
+		if buf := db.Get("Settings", "BitTorr"); buf != nil {
+			var sets BTSets
+			if err := json.Unmarshal(buf, &sets); err == nil {
+				return &sets
+			}
 		}
 	}
 	return nil
@@ -223,19 +267,16 @@ func loadExistingSettings(bboltDB, jsonDB TorrServerDB) *BTSets {
 // 	return nil
 // }
 
-func applyCleanMigrations(bboltDB, jsonDB TorrServerDB, settingsInJson, viewedInJson bool) {
-	// Settings migration
-	if settingsInJson {
-		safeMigrate(bboltDB, jsonDB, "Settings", "BitTorr", "JSON", true)
-	} else {
-		safeMigrate(jsonDB, bboltDB, "Settings", "BitTorr", "BBolt", true)
-	}
-
-	// Viewed migration
-	if viewedInJson {
-		safeMigrateAll(bboltDB, jsonDB, "Viewed", "JSON", true)
-	} else {
-		safeMigrateAll(jsonDB, bboltDB, "Viewed", "BBolt", true)
+func applyCleanMigrations(dbs dbSet, settingsKind, viewedKind string) {
+	for _, k := range []string{StorageYAML, StorageJSON, StorageBBolt} {
+		if k != settingsKind {
+			safeMigrate(dbs.pick(k), dbs.pick(settingsKind), "Settings", "BitTorr", storageName(settingsKind), true)
+			// waf, gstreamer: the other keys of the bucket follow
+			safeMigrateAll(dbs.pick(k), dbs.pick(settingsKind), "Settings", storageName(settingsKind), true)
+		}
+		if k != viewedKind {
+			safeMigrateAll(dbs.pick(k), dbs.pick(viewedKind), "Viewed", storageName(viewedKind), true)
+		}
 	}
 }
 
@@ -290,134 +331,89 @@ func safeMigrateAll(source, target TorrServerDB, xpath, targetName string, clear
 	}
 }
 
-func setupDatabaseRouting(bboltDB, jsonDB TorrServerDB, settingsInJson, viewedInJson bool) {
+func setupDatabaseRouting(dbs dbSet, settingsKind, viewedKind string) {
 	dbRouter := NewXPathDBRouter()
 
-	if settingsInJson {
-		if err := dbRouter.RegisterRoute(jsonDB, "Settings"); err != nil {
-			log.Error("Settings route register failed", log.AttrSub, "settings", "err", err)
+	for xpath, db := range map[string]TorrServerDB{
+		"Settings": dbs.pick(settingsKind),
+		"Viewed":   dbs.pick(viewedKind),
+		"Torrents": dbs.bbolt,
+	} {
+		if err := dbRouter.RegisterRoute(db, xpath); err != nil {
+			log.Error("Route register failed", log.AttrSub, "settings", "bucket", xpath, "err", err)
 		}
-	} else {
-		if err := dbRouter.RegisterRoute(bboltDB, "Settings"); err != nil {
-			log.Error("Settings route register failed", log.AttrSub, "settings", "err", err)
-		}
-	}
-
-	if viewedInJson {
-		if err := dbRouter.RegisterRoute(jsonDB, "Viewed"); err != nil {
-			log.Error("Viewed route register failed", log.AttrSub, "settings", "err", err)
-		}
-	} else {
-		if err := dbRouter.RegisterRoute(bboltDB, "Viewed"); err != nil {
-			log.Error("Viewed route register failed", log.AttrSub, "settings", "err", err)
-		}
-	}
-
-	if err := dbRouter.RegisterRoute(bboltDB, "Torrents"); err != nil {
-		log.Error("Torrents route register failed", log.AttrSub, "settings", "err", err)
 	}
 	tdb = NewDBReadCache(dbRouter)
 }
 
-func logConfiguration(settingsInJson, viewedInJson bool) {
-	settingsLoc, viewedLoc := storageName(settingsInJson), storageName(viewedInJson)
+func logConfiguration(settingsKind, viewedKind string) {
+	settingsLoc, viewedLoc := storageName(settingsKind), storageName(viewedKind)
 
 	log.Info("Storage", log.AttrSub, "settings", "settings", settingsLoc, "viewed", viewedLoc, "torrents", "BBolt")
 }
 
-// SwitchSettingsStorage - simplified version
-func SwitchSettingsStorage(useJson bool) error {
+// SwitchSettingsStorage moves the settings to another backend. A restart applies the routing.
+func SwitchSettingsStorage(kind string) error {
 	if ReadOnly {
 		return errors.New("read-only mode")
 	}
-	// Acquire exclusive lock for migration
+	if !validStorage(kind) || BTsets == nil {
+		return fmt.Errorf("cannot switch settings storage to %q", kind)
+	}
+	// Exclusive lock for migration
 	dbMigrationLock.Lock()
 	defer dbMigrationLock.Unlock()
 
-	bboltDB := NewTDB()
-	if bboltDB == nil {
-		return errors.New("failed to open BBolt DB")
-	}
-	// DON'T CLOSE! They're still in use by tdb
-	// defer bboltDB.CloseDB()
-
-	jsonDB := NewJsonDB()
-	if jsonDB == nil {
-		return errors.New("failed to open JSON DB")
-	}
-	// DON'T CLOSE! They're still in use by tdb
-	// defer jsonDB.CloseDB()
-
-	log.Info("Switching storage", log.AttrSub, "settings", "what", "settings", "from", storageFrom(func() bool { return BTsets.StoreSettingsInJson }), "to", storageName(useJson))
-
-	// Update storage preference (must be called before migrate as this setting migrate too)
-	if BTsets != nil {
-		BTsets.StoreSettingsInJson = useJson
-		SetBTSets(BTsets)
-	}
-
-	var err error
-	if useJson {
-		err = MigrateSettingsToJson(bboltDB, jsonDB)
-	} else {
-		err = MigrateSettingsFromJson(jsonDB, bboltDB)
-	}
-
+	// The DBs are still in use by tdb: don't close them.
+	dbs, err := openDBs()
 	if err != nil {
 		return err
 	}
+	from := BTsets.SettingsKind()
+	log.Info("Switching storage", log.AttrSub, "settings", "what", "settings", "from", storageName(from), "to", storageName(kind))
 
+	// Update storage preference first: the setting itself migrates too
+	BTsets.SettingsStorage = kind
+	SetBTSets(BTsets)
+
+	migrated, err := MigrateSingle(dbs.pick(from), dbs.pick(kind), "Settings", "BitTorr")
+	if migrated {
+		log.Info("Settings migrated", log.AttrSub, "settings", "from", storageName(from), "to", storageName(kind))
+	}
+	if err != nil {
+		return err
+	}
 	log.Info("Settings storage switched. Restart required for routing changes.", log.AttrSub, "settings")
 	return nil
 }
 
-// SwitchViewedStorage - simplified version
-func SwitchViewedStorage(useJson bool) error {
+// SwitchViewedStorage moves the viewed history to another backend. A restart applies the routing.
+func SwitchViewedStorage(kind string) error {
 	if ReadOnly {
 		return errors.New("read-only mode")
 	}
-	// Acquire exclusive lock for migration
+	if !validStorage(kind) || BTsets == nil {
+		return fmt.Errorf("cannot switch viewed storage to %q", kind)
+	}
 	dbMigrationLock.Lock()
 	defer dbMigrationLock.Unlock()
 
-	bboltDB := NewTDB()
-	if bboltDB == nil {
-		return errors.New("failed to open BBolt DB")
-	}
-	// DON'T CLOSE! They're still in use by tdb
-	// defer bboltDB.CloseDB()
-
-	jsonDB := NewJsonDB()
-	if jsonDB == nil {
-		return errors.New("failed to open JSON DB")
-	}
-	// DON'T CLOSE! They're still in use by tdb
-	// defer jsonDB.CloseDB()
-
-	log.Info("Switching storage", log.AttrSub, "settings", "what", "viewed", "from", storageFrom(func() bool { return BTsets.StoreViewedInJson }), "to", storageName(useJson))
-
-	var err error
-	if useJson {
-		err = MigrateViewedToJson(bboltDB, jsonDB)
-		if err == nil {
-			bboltDB.Clear("Viewed")
-		}
-	} else {
-		err = MigrateViewedFromJson(jsonDB, bboltDB)
-		if err == nil {
-			jsonDB.Clear("Viewed")
-		}
-	}
-
+	dbs, err := openDBs()
 	if err != nil {
 		return err
 	}
+	from := BTsets.ViewedKind()
+	log.Info("Switching storage", log.AttrSub, "settings", "what", "viewed", "from", storageName(from), "to", storageName(kind))
 
-	// Update preference
-	if BTsets != nil {
-		BTsets.StoreViewedInJson = useJson
-		SetBTSets(BTsets)
+	migrated, skipped, err := MigrateAll(dbs.pick(from), dbs.pick(kind), "Viewed")
+	log.Info("Viewed migrated", log.AttrSub, "settings", "to", storageName(kind), "migrated", migrated, "skipped", skipped)
+	if err != nil {
+		return err
 	}
+	dbs.pick(from).Clear("Viewed")
+
+	BTsets.ViewedStorage = kind
+	SetBTSets(BTsets)
 
 	log.Info("Viewed storage switched. Restart required for routing changes.", log.AttrSub, "settings")
 	return nil
@@ -426,23 +422,13 @@ func SwitchViewedStorage(useJson bool) error {
 // Used in /storage/settings web API
 func GetStoragePreferences() map[string]interface{} {
 	prefs := map[string]interface{}{
-		"settings": "json",  // Default fallback
-		"viewed":   "bbolt", // Default fallback
+		"settings": StorageYAML,  // Default fallback
+		"viewed":   StorageBBolt, // Default fallback
 	}
 
 	if BTsets != nil {
-		// Convert boolean preferences to string values
-		if BTsets.StoreSettingsInJson {
-			prefs["settings"] = "json"
-		} else {
-			prefs["settings"] = "bbolt"
-		}
-
-		if BTsets.StoreViewedInJson {
-			prefs["viewed"] = "json"
-		} else {
-			prefs["viewed"] = "bbolt"
-		}
+		prefs["settings"] = BTsets.SettingsKind()
+		prefs["viewed"] = BTsets.ViewedKind()
 	}
 
 	if IsDebug() {
@@ -466,21 +452,15 @@ func SetStoragePreferences(prefs map[string]interface{}) error {
 	}
 
 	// Apply changes
-	if settingsPref, ok := prefs["settings"].(string); ok && settingsPref != "" {
-		useJson := (settingsPref == "json")
-		if BTsets.StoreSettingsInJson != useJson {
-			if err := SwitchSettingsStorage(useJson); err != nil {
-				return fmt.Errorf("failed to switch settings storage: %w", err)
-			}
+	if pref, ok := prefs["settings"].(string); ok && pref != "" && BTsets.SettingsKind() != storageKind(pref, false) {
+		if err := SwitchSettingsStorage(storageKind(pref, false)); err != nil {
+			return fmt.Errorf("failed to switch settings storage: %w", err)
 		}
 	}
 
-	if viewedPref, ok := prefs["viewed"].(string); ok && viewedPref != "" {
-		useJson := (viewedPref == "json")
-		if BTsets.StoreViewedInJson != useJson {
-			if err := SwitchViewedStorage(useJson); err != nil {
-				return fmt.Errorf("failed to switch viewed storage: %w", err)
-			}
+	if pref, ok := prefs["viewed"].(string); ok && pref != "" && BTsets.ViewedKind() != storageKind(pref, false) {
+		if err := SwitchViewedStorage(storageKind(pref, false)); err != nil {
+			return fmt.Errorf("failed to switch viewed storage: %w", err)
 		}
 	}
 
@@ -503,17 +483,12 @@ func CloseDB() {
 	OnTorrentsChanged()
 }
 
-// storageFrom names the backend currently in use, or "unknown" before BTsets exists.
-func storageFrom(inJSON func() bool) string {
-	if BTsets == nil {
-		return "unknown"
-	}
-	return storageName(inJSON())
-}
-
-// storageName names the backend a "stored in JSON" flag selects.
-func storageName(inJSON bool) string {
-	if inJSON {
+// storageName is the display name of a backend.
+func storageName(kind string) string {
+	switch kind {
+	case StorageYAML:
+		return "YAML"
+	case StorageJSON:
 		return "JSON"
 	}
 	return "BBolt"

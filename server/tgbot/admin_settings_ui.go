@@ -172,12 +172,14 @@ func sendSettingsMenuKbd(uid int64, page string) *tele.ReplyMarkup {
 		btns = [][]tele.InlineButton{
 			back,
 			{
-				fsetBtn("📄 "+optBtn("json", s.StoreSettingsInJson), "storage_set|json"),
-				fsetBtn(optBtn("bbolt", !s.StoreSettingsInJson), "storage_set|bbolt"),
+				fsetBtn("📄 "+optBtn("yaml", s.SettingsKind() == "yaml"), "storage_set|yaml"),
+				fsetBtn(optBtn("json", s.SettingsKind() == "json"), "storage_set|json"),
+				fsetBtn(optBtn("bbolt", s.SettingsKind() == "bbolt"), "storage_set|bbolt"),
 			},
 			{
-				fsetBtn("📺 "+optBtn("json", s.StoreViewedInJson), "storage_view|json"),
-				fsetBtn(optBtn("bbolt", !s.StoreViewedInJson), "storage_view|bbolt"),
+				fsetBtn("📺 "+optBtn("yaml", s.ViewedKind() == "yaml"), "storage_view|yaml"),
+				fsetBtn(optBtn("json", s.ViewedKind() == "json"), "storage_view|json"),
+				fsetBtn(optBtn("bbolt", s.ViewedKind() == "bbolt"), "storage_view|bbolt"),
 			},
 			{fsetBtn("🔄 "+tr(uid, "settings_reset"), "reset_confirm")},
 		}

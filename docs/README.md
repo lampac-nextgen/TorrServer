@@ -7,6 +7,7 @@ Start with [Installation](installation.md) or [Docker](docker.md), then open <ht
 - [Installation](installation.md): Windows, the Linux installer script and its options, macOS, IOCage plugin, NAS systems.
 - [Docker](docker.md): `docker run`, the `TS_*` environment variables, Docker Compose.
 - [Server arguments](cli.md): every command-line flag.
+- [Configuration file](config.md): `config.yaml` for startup options, and where each kind of data is stored.
 - [Smart TV](smart-tv.md): Media Station X.
 
 ## Secure and expose it

@@ -142,7 +142,7 @@ func applySettingsConfig(conf Config) Config {
 		return conf
 	}
 
-	db := settings.NewJsonDB()
+	db := settings.SettingsDB()
 	if db == nil {
 		return conf
 	}
@@ -241,7 +241,7 @@ func SaveConfig(conf Config) error {
 	}
 
 	conf = conf.normalized()
-	db := settings.NewJsonDB()
+	db := settings.SettingsDB()
 	if db == nil {
 		return errors.New("json db unavailable")
 	}

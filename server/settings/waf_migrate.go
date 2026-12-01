@@ -14,7 +14,7 @@ const (
 )
 
 // MigrateWAFLists performs a one-shot import of legacy HTTP ACL files
-// (wip.txt whitelist, bip.txt blacklist) into settings.json when no waf
+// (wip.txt whitelist, bip.txt blacklist) into the settings store when no waf
 // object exists yet. After a successful write, each source file is renamed
 // to *.bak and is not read again.
 func MigrateWAFLists() {
@@ -76,7 +76,7 @@ func MigrateWAFLists() {
 		}
 	}
 
-	log.Info("Migrated legacy WAF lists to settings.json", log.AttrSub, "settings",
+	log.Info("Migrated legacy WAF lists to settings", log.AttrSub, "settings",
 		"whitelist", len(whitelist), "blacklist", len(blacklist), "backups", strings.Join(backups, ", "))
 }
 

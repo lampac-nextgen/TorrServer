@@ -119,8 +119,8 @@ func sendSettingsMenuText(c tele.Context, uid int64, page string) string {
 		fmt.Fprintf(&b, "Torznab: <b>%d</b>\n", len(s.TorznabUrls))
 	case "4":
 		b.WriteString(" — " + tr(uid, "settings_page4") + "\n\n")
-		b.WriteString(kvLine(tr(uid, "settings_storage_settings"), storageType(s.StoreSettingsInJson)))
-		b.WriteString(kvLine(tr(uid, "settings_storage_viewed"), storageType(s.StoreViewedInJson)))
+		b.WriteString(kvLine(tr(uid, "settings_storage_settings"), s.SettingsKind()))
+		b.WriteString(kvLine(tr(uid, "settings_storage_viewed"), s.ViewedKind()))
 		b.WriteString(kvLine("TMDB", maskVal(s.TMDBSettings.APIKey)))
 		b.WriteString(kvLine(tr(uid, "settings_tmdb_image"), maskStr(s.TMDBSettings.ImageURL, 20)))
 	}
@@ -137,13 +137,6 @@ func kvLine(label, val string) string {
 
 func boolKV(label string, v bool) string {
 	return kvLine(label, boolIcon(v))
-}
-
-func storageType(useJSON bool) string {
-	if useJSON {
-		return "json"
-	}
-	return "bbolt"
 }
 
 func rateStr(kb int) string {

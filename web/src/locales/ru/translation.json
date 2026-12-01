@@ -395,6 +395,7 @@
     "FriendlyName": "Имя сервера (DLNA/Bonjour)",
     "FriendlyNameHint": "Оставьте пустым, чтобы использовать значение по умолчанию.",
     "JsonFile": "JSON-файл",
+    "YamlFile": "YAML-файл",
     "MergeAllM3U": "Объединять M3U плейлисты",
     "MergeAllM3UHint": "Все файлы появляются в едином плейлисте (http://host:port/playlistall/all.m3u) вместо отдельного плейлиста для каждого торрента.",
     "MobileAppInstantHint": "Эти переключатели сохраняются сразу в браузере — кнопка «Сохранить» не нужна.",

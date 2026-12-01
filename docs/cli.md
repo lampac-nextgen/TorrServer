@@ -11,6 +11,7 @@
 - `--https-only` - with `--ssl`, don't open the plain HTTP port (`--port`) at all: the UI, API, media, DLNA links and Bonjour all use HTTPS on `--sslport`. Unlike `--force-https`, clients using the usual `http://host:<port>` address can't send credentials or requests over plain HTTP before being redirected. Use it with a trusted certificate, see [HTTPS](https.md); with the self-signed one, players and TVs won't play. Requires `--ssl`; can't be combined with `--http-media`.
 
 - `--path PATH`, `-d PATH` - database and config dir path
+- `--config FILE` - YAML file with these options (default `<path>/config.yaml` if it exists). Flags override it, see [Configuration file](config.md)
 - `--logpath LOGPATH`, `-l LOGPATH` - server log file path
 - `--weblogpath WEBLOGPATH`, `-w WEBLOGPATH` - web access log file path
 - `--loglevel LEVEL` - log level: `debug`, `info`, `warn`, `error` or `none` (default `info`). When it is not set, the debug setting in the UI raises the level to `debug`. When it is set, the setting does not change it.
