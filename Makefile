@@ -407,7 +407,10 @@ bench: ## In-process benches; results at server/bench.txt
 
 E2E_DIR := $(CURDIR)/tmp/e2e
 
-e2e-real-build: webgen-clean ## Binaries for the real-server Playwright suite (tmp/e2e)
+e2e-real-build: webgen-clean e2e-real-go ## Binaries for the real-server Playwright suite (tmp/e2e)
+
+# Go half of e2e-real-build. CI downloads web/build, runs gen_web.go (copy only), then calls this.
+e2e-real-go:
 	mkdir -p $(E2E_DIR)
 	cd server && CGO_ENABLED=0 $(GO_BINARY) build -tags nosqlite -trimpath -ldflags "-s -w -checklinkname=0" -o $(E2E_DIR)/torrserver ./cmd
 	cd server && CGO_ENABLED=0 $(GO_BINARY) build -tags "e2eseed nosqlite" -o $(E2E_DIR)/e2e-seed ./torr/offlinetest/e2e-seed
@@ -607,5 +610,5 @@ help:
         guard-docker-amd64 guard-goreleaser guard-upx guard-ndk guard-yarn guard-swag \
         build-host build-gst-host build-no-hooks release-snapshot release-no-docker release-no-docker-full \
         data-sync build-sync web-deps web-build web-embed install-tools install-goreleaser install-swag install-golangci-lint \
-        fmt fmt-check lint lint-all web-check check-all test bench e2e-real e2e-real-build \
+        fmt fmt-check lint lint-all web-check check-all test bench e2e-real e2e-real-build e2e-real-go \
         docker-image docker-image-amd64 docker-image-arm64 show-config show-config-release
