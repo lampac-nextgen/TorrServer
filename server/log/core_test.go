@@ -103,7 +103,7 @@ func TestLevelFilter(t *testing.T) {
 func TestLevelNoneWritesNothing(t *testing.T) {
 	buf := capture(t, LevelNone, FormatText)
 	Error("e")
-	Panic("p", "boom")
+	std.Panic("p", "boom")
 	if buf.String() != "" || len(Recent()) != 0 {
 		t.Fatalf("level none wrote %q", buf.String())
 	}
@@ -207,26 +207,6 @@ func TestWithAttrsAndGroups(t *testing.T) {
 	}
 }
 
-func TestFormattedHelpers(t *testing.T) {
-	buf := capture(t, LevelDebug, FormatText)
-	Debugf("a %d", 1)
-	Infof("b %s", "x")
-	Warnf("c %v", true)
-	Errorf("d %v", 2.5)
-	l := With(AttrSub, "x")
-	l.Debugf("e")
-	l.Infof("f")
-	l.Warnf("g")
-	l.Errorf("h")
-	l.Debug("i")
-	l.Info("j")
-	l.Warn("k")
-	l.Error("l")
-	if n := strings.Count(buf.String(), "\n"); n != 12 {
-		t.Fatalf("%d records:\n%s", n, buf.String())
-	}
-}
-
 func TestStdLogBridge(t *testing.T) {
 	buf := capture(t, LevelInfo, FormatText)
 	applySink(buf, FormatText)
@@ -242,7 +222,7 @@ func TestPanicWritesStack(t *testing.T) {
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
-				Panic("handler crashed", r)
+				std.Panic("handler crashed", r)
 			}
 		}()
 		panic("boom")

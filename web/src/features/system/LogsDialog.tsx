@@ -9,9 +9,11 @@ import {
   getLogs,
   LOG_LEVELS,
   LOGS_QUERY_KEY,
+  SERVER_LOG_LEVELS,
   setLogLevel,
   type LogEntry,
   type LogLevel,
+  type ServerLogLevel,
 } from 'shared/api/logs'
 import AppDialog from 'shared/ui/AppDialog'
 import { useDialogFullScreen } from 'shared/hooks/useDialogFullScreen'
@@ -68,6 +70,8 @@ export default function LogsDialog({ open, onClose }: LogsDialogProps) {
   const [search, setSearch] = useState('')
   const [autoRefresh, setAutoRefresh] = useState(true)
   const listRef = useRef<HTMLUListElement>(null)
+  // Follow new records only while the reader is at the bottom; scrolling up to read must stick.
+  const followRef = useRef(true)
 
   const query = useMemo(() => ({ level: minLevel, sub, q: search.trim(), limit: 500 }), [minLevel, sub, search])
 
@@ -95,7 +99,7 @@ export default function LogsDialog({ open, onClose }: LogsDialogProps) {
 
   useEffect(() => {
     const el = listRef.current
-    if (el) el.scrollTop = el.scrollHeight
+    if (el && followRef.current) el.scrollTop = el.scrollHeight
   }, [entries.length, data])
 
   return (
@@ -191,9 +195,9 @@ export default function LogsDialog({ open, onClose }: LogsDialogProps) {
             aria-label={t('LogsServerLevel')}
             value={data?.level ?? 'info'}
             disabled={!data || levelMutation.isPending}
-            onChange={e => levelMutation.mutate(e.target.value as LogLevel)}
+            onChange={e => levelMutation.mutate(e.target.value as ServerLogLevel)}
           >
-            {LOG_LEVELS.map(l => (
+            {SERVER_LOG_LEVELS.map(l => (
               <option key={l} value={l}>
                 {l}
               </option>
@@ -214,6 +218,10 @@ export default function LogsDialog({ open, onClose }: LogsDialogProps) {
         ) : (
           <ul
             ref={listRef}
+            onScroll={e => {
+              const el = e.currentTarget
+              followRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
+            }}
             aria-label={t('Logs')}
             className='h-full overflow-y-auto overscroll-contain bg-surface-secondary'
           >

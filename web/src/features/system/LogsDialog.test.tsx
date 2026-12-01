@@ -73,6 +73,16 @@ describe('LogsDialog', () => {
     await waitFor(() => expect(postBodies('/logs/level')).toEqual([{ level: 'debug' }]))
   })
 
+  it('shows and sets the muted server level', async () => {
+    routeApi({ 'GET /logs': { ...logs, level: 'none' }, 'POST /logs/level': {} })
+    renderWithApp(<LogsDialog open onClose={vi.fn()} />)
+    await screen.findByText('INFO torr client started')
+    const select = screen.getByRole('combobox', { name: 'Server level' }) as HTMLSelectElement
+    expect(select.value).toBe('none')
+    await userEvent.selectOptions(select, 'info')
+    await waitFor(() => expect(postBodies('/logs/level')).toEqual([{ level: 'info' }]))
+  })
+
   it('shows an empty state and an error state', async () => {
     routeApi({ 'GET /logs': { ...logs, entries: [] } })
     const first = renderWithApp(<LogsDialog open onClose={vi.fn()} />)

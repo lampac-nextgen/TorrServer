@@ -84,16 +84,6 @@ func (r *ring) reset() {
 // Recent returns the buffered records, oldest first.
 func Recent() []Entry { return core.ring.snapshot() }
 
-// RecentLines returns the text rendering of the buffered records, oldest first.
-func RecentLines() []string {
-	es := core.ring.snapshot()
-	out := make([]string, len(es))
-	for i, e := range es {
-		out[i] = e.Line
-	}
-	return out
-}
-
 // RecentRaw returns the buffered records as they were written (text or JSON), oldest first.
 func RecentRaw() []string {
 	es := core.ring.snapshot()

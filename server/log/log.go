@@ -276,30 +276,6 @@ func (l *Logger) Error(msg string, args ...any) {
 	}
 }
 
-func (l *Logger) Debugf(format string, a ...any) {
-	if l.enabled(LevelDebug) {
-		l.log(LevelDebug, fmt.Sprintf(format, a...), nil)
-	}
-}
-
-func (l *Logger) Infof(format string, a ...any) {
-	if l.enabled(LevelInfo) {
-		l.log(LevelInfo, fmt.Sprintf(format, a...), nil)
-	}
-}
-
-func (l *Logger) Warnf(format string, a ...any) {
-	if l.enabled(LevelWarn) {
-		l.log(LevelWarn, fmt.Sprintf(format, a...), nil)
-	}
-}
-
-func (l *Logger) Errorf(format string, a ...any) {
-	if l.enabled(LevelError) {
-		l.log(LevelError, fmt.Sprintf(format, a...), nil)
-	}
-}
-
 // Panic logs a recovered panic with the stack of the goroutine that panicked.
 // Call it from the deferred function that recovered: the stack still holds the
 // frames that panicked, which the error text alone never shows.
@@ -332,38 +308,6 @@ func Error(msg string, args ...any) {
 	if std.enabled(LevelError) {
 		std.log(LevelError, msg, args)
 	}
-}
-
-func Debugf(format string, a ...any) {
-	if std.enabled(LevelDebug) {
-		std.log(LevelDebug, fmt.Sprintf(format, a...), nil)
-	}
-}
-
-func Infof(format string, a ...any) {
-	if std.enabled(LevelInfo) {
-		std.log(LevelInfo, fmt.Sprintf(format, a...), nil)
-	}
-}
-
-func Warnf(format string, a ...any) {
-	if std.enabled(LevelWarn) {
-		std.log(LevelWarn, fmt.Sprintf(format, a...), nil)
-	}
-}
-
-func Errorf(format string, a ...any) {
-	if std.enabled(LevelError) {
-		std.log(LevelError, fmt.Sprintf(format, a...), nil)
-	}
-}
-
-// Panic logs a recovered panic with its stack. See Logger.Panic.
-func Panic(msg string, r any) {
-	if !std.enabled(LevelError) {
-		return
-	}
-	std.log(LevelError, fmt.Sprintf("%s: %v", msg, r), []any{AttrStack, string(debug.Stack())})
 }
 
 // WebLogln writes one access-log line. In json format the line is a JSON record

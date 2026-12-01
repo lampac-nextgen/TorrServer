@@ -17,7 +17,7 @@ func TestRecentRawFollowsFormat(t *testing.T) {
 	if len(raw) == 0 || !strings.HasPrefix(raw[len(raw)-1], "{") {
 		t.Fatalf("raw = %v", raw)
 	}
-	if lines := RecentLines(); strings.HasPrefix(lines[len(lines)-1], "{") {
-		t.Fatalf("Line must stay text: %v", lines)
+	if es := Recent(); strings.HasPrefix(es[len(es)-1].Line, "{") {
+		t.Fatalf("Line must stay text: %v", es[len(es)-1].Line)
 	}
 }

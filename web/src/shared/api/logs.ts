@@ -6,6 +6,11 @@ export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
 export const LOG_LEVELS: readonly LogLevel[] = ['debug', 'info', 'warn', 'error']
 
+/** The server can also run with every record muted (`--loglevel none`); a record never has this level. */
+export type ServerLogLevel = LogLevel | 'none'
+
+export const SERVER_LOG_LEVELS: readonly ServerLogLevel[] = [...LOG_LEVELS, 'none']
+
 export interface LogEntry {
   time: string
   level: LogLevel
@@ -17,7 +22,7 @@ export interface LogEntry {
 
 export interface LogsResponse {
   /** Level the server logs at right now. */
-  level: LogLevel
+  level: ServerLogLevel
   format: string
   capacity: number
   subsystems: string[]
@@ -44,7 +49,7 @@ export const getLogs = async (query: LogsQuery, signal?: AbortSignal): Promise<L
 }
 
 /** Changes the level the server logs at (`POST /logs/level`). */
-export const setLogLevel = async (level: LogLevel): Promise<void> => {
+export const setLogLevel = async (level: ServerLogLevel): Promise<void> => {
   await axios.post(`${logsHost()}/level`, { level })
 }
 
