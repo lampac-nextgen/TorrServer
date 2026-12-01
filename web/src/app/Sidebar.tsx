@@ -10,6 +10,7 @@ import {
   ListMusic,
   LogOut,
   Power,
+  ScrollText,
   Search,
   Settings,
   Share2,
@@ -46,6 +47,7 @@ export default function Sidebar({
   onAbout,
   onDonate,
   onServerStatus,
+  onLogs,
   onCloseServer,
   onRemoveAll,
   onImportLibrary,
@@ -84,6 +86,7 @@ export default function Sidebar({
 
   const footerItems: NavItem[] = [
     { key: 'status', label: t('ServerStatus'), icon: <Activity {...iconNav} />, onClick: onServerStatus, disabled },
+    { key: 'logs', label: t('Logs'), icon: <ScrollText {...iconNav} />, onClick: onLogs, disabled },
     { key: 'settings', label: t('nav.Settings'), icon: <Settings {...iconNav} />, onClick: onSettings, disabled },
     { key: 'about', label: t('About'), icon: <Info {...iconNav} />, onClick: onAbout },
     { key: 'donate', label: t('Donate'), icon: <CreditCard {...iconNav} />, onClick: onDonate },

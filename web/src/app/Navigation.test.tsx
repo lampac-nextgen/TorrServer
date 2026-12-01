@@ -18,6 +18,7 @@ const navProps = () => ({
   onAbout: vi.fn(),
   onDonate: vi.fn(),
   onServerStatus: vi.fn(),
+  onLogs: vi.fn(),
   onCloseServer: vi.fn(),
   onRemoveAll: vi.fn(),
   onImportLibrary: vi.fn(),
@@ -76,6 +77,7 @@ describe('CommandPalette', () => {
     onAbout: vi.fn(),
     onDonate: vi.fn(),
     onServerStatus: vi.fn(),
+    onLogs: vi.fn(),
     onToggleTheme: vi.fn(),
   })
 

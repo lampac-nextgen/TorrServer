@@ -657,5 +657,14 @@
     "Whitelist": "IP whitelist",
     "WhitelistHint": "Leave empty to disable whitelist. Example: local:127.0.0.1 or 10.0.0.0/8"
   },
-  "WebDAVStatus": "WebDAV"
+  "WebDAVStatus": "WebDAV",
+  "Logs": "Logs",
+  "LogsShow": "Level",
+  "LogsSubsystem": "Subsystem",
+  "LogsAllSubsystems": "All",
+  "LogsSearch": "Search logs",
+  "LogsAutoRefresh": "Auto-refresh",
+  "LogsServerLevel": "Server level",
+  "LogsDownload": "Download log",
+  "LogsEmpty": "No log records"
 }

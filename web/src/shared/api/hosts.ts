@@ -40,6 +40,8 @@ export const gstSettingsHost = () => `${torrserverHost}/gst/settings`
 export const gstEchoHost = () => `${torrserverHost}/gst/echo`
 export const storageSettingsHost = () => `${torrserverHost}/storage/settings`
 export const runtimeStatusHost = () => `${torrserverHost}/runtime/status`
+/** Server log: recent records, level, download (`GET /logs`, `POST /logs/level`, `GET /logs/download`). */
+export const logsHost = () => `${torrserverHost}/logs`
 export const wafHost = () => `${torrserverHost}/waf`
 export const mcpHost = () => `${torrserverHost}/mcp`
 /** Base URL for external players / copied media links (`GET /mediabase`). */

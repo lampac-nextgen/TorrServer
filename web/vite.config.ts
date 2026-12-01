@@ -118,6 +118,7 @@ export default defineConfig(({ mode }) => {
         '/mcp': proxyTarget,
         '/playlistall': proxyTarget,
         '/runtime': proxyTarget,
+        '/logs': proxyTarget,
         '/debug': proxyTarget,
         '/ssl': proxyTarget,
         '/mediabase': proxyTarget,

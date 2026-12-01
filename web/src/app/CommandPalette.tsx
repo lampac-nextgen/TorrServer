@@ -18,6 +18,7 @@ export interface CommandPaletteProps {
   onAbout: () => void
   onDonate: () => void
   onServerStatus: () => void
+  onLogs: () => void
   onToggleTheme: () => void
 }
 
@@ -36,6 +37,7 @@ export default function CommandPalette({
   onAbout,
   onDonate,
   onServerStatus,
+  onLogs,
   onToggleTheme,
 }: CommandPaletteProps) {
   const { t } = useTranslation()
@@ -69,6 +71,14 @@ export default function CommandPalette({
         label: t('ServerStatus'),
         run: () => {
           onServerStatus()
+          onClose()
+        },
+      },
+      {
+        id: 'logs',
+        label: t('Logs'),
+        run: () => {
+          onLogs()
           onClose()
         },
       },
@@ -123,7 +133,7 @@ export default function CommandPalette({
         },
       },
     ]
-  }, [t, onAdd, onSearch, onAbout, onDonate, onServerStatus, onToggleTheme, onClose])
+  }, [t, onAdd, onSearch, onAbout, onDonate, onServerStatus, onLogs, onToggleTheme, onClose])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase()

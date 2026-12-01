@@ -56,6 +56,7 @@ const DonateSnackbar = lazy(() => import('features/donate/DonateSnackbar'))
 const CloseServerDialog = lazy(() => import('features/system/CloseServerDialog'))
 const RemoveAllDialog = lazy(() => import('features/system/RemoveAllDialog'))
 const ServerStatusDialog = lazy(() => import('features/system/ServerStatusDialog'))
+const LogsDialog = lazy(() => import('features/system/LogsDialog'))
 const CategoriesDrawer = lazy(() => import('features/categories/CategoriesDrawer'))
 const PWAInstallationGuide = lazy(() => import('features/pwa/PWAInstallationGuide'))
 const AndroidInstallBanner = lazy(() => import('features/pwa/AndroidInstallBanner'))
@@ -113,6 +114,7 @@ export default function Shell() {
   const [removeAllOpen, setRemoveAllOpen] = useState(false)
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   const [serverStatusOpen, setServerStatusOpen] = useState(false)
+  const [logsOpen, setLogsOpen] = useState(false)
 
   const { isLoading, isError } = useTorrentsQuery()
   const isOffline = isError
@@ -184,6 +186,7 @@ export default function Shell() {
     onAbout: () => setAboutOpen(true),
     onDonate: () => setDonateOpen(true),
     onServerStatus: () => setServerStatusOpen(true),
+    onLogs: () => setLogsOpen(true),
     onCloseServer: () => setCloseServerOpen(true),
     onRemoveAll: () => setRemoveAllOpen(true),
     onImportLibrary: requestOpenImportLibrary,
@@ -387,6 +390,9 @@ export default function Shell() {
           <DialogErrorBoundary onClose={() => setServerStatusOpen(false)}>
             <ServerStatusDialog open={serverStatusOpen} onClose={() => setServerStatusOpen(false)} />
           </DialogErrorBoundary>
+          <DialogErrorBoundary onClose={() => setLogsOpen(false)}>
+            <LogsDialog open={logsOpen} onClose={() => setLogsOpen(false)} />
+          </DialogErrorBoundary>
           <DialogErrorBoundary onClose={() => setCommandPaletteOpen(false)}>
             {commandPaletteOpen ? (
               <CommandPalette
@@ -398,6 +404,7 @@ export default function Shell() {
                 onAbout={() => setAboutOpen(true)}
                 onDonate={() => setDonateOpen(true)}
                 onServerStatus={() => setServerStatusOpen(true)}
+                onLogs={() => setLogsOpen(true)}
                 onToggleTheme={cycleTheme}
               />
             ) : null}

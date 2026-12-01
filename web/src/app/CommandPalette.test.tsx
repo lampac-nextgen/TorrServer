@@ -21,6 +21,7 @@ function setup() {
     onAbout: vi.fn(),
     onDonate: vi.fn(),
     onServerStatus: vi.fn(),
+    onLogs: vi.fn(),
     onToggleTheme: vi.fn(),
   }
   renderWithApp(<CommandPalette open {...h} />)
@@ -39,6 +40,7 @@ describe('CommandPalette', () => {
     ['Add new torrent', 'onAdd'],
     ['Search', 'onSearch'],
     ['Server status', 'onServerStatus'],
+    ['Logs', 'onLogs'],
     ['Theme', 'onToggleTheme'],
     ['About', 'onAbout'],
     ['Donate', 'onDonate'],

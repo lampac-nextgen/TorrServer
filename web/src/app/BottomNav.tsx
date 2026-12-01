@@ -11,6 +11,7 @@ import {
   ListMusic,
   LogOut,
   Power,
+  ScrollText,
   Search,
   Settings,
   Share2,
@@ -35,6 +36,7 @@ export default function BottomNav({
   onAbout,
   onDonate,
   onServerStatus,
+  onLogs,
   onCloseServer,
   onRemoveAll,
   onImportLibrary,
@@ -106,6 +108,7 @@ export default function BottomNav({
                 {sheetAction(t('DownloadAllPlaylists'), <ListMusic {...iconNav} />, onDownloadAllPlaylists, disabled)}
                 {sheetAction(t('RemoveAll'), <Trash2 {...iconNav} />, onRemoveAll, disabled)}
                 {sheetAction(t('ServerStatus'), <Activity {...iconNav} />, onServerStatus, disabled)}
+                {sheetAction(t('Logs'), <ScrollText {...iconNav} />, onLogs, disabled)}
                 {sheetAction(t('nav.Settings'), <Settings {...iconNav} />, onSettings, disabled)}
                 {sheetAction(t('About'), <Info {...iconNav} />, onAbout)}
                 {sheetAction(t('Donate'), <CreditCard {...iconNav} />, onDonate)}
