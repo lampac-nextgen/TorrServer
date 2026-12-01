@@ -16,7 +16,7 @@ const DefaultRingSize = 500
 // several lines when the record carries a stack).
 type Entry struct {
 	Time  time.Time  `json:"time"`
-	Level slog.Level `json:"-"`
+	Level slog.Level `json:"level" swaggertype:"string" enums:"debug,info,warn,error"` // MarshalJSON writes the name
 	Sub   string     `json:"sub,omitempty"`
 	Msg   string     `json:"msg"`
 	Line  string     `json:"line"`

@@ -273,6 +273,14 @@ definitions:
     type: object
   log.Entry:
     properties:
+      level:
+        description: MarshalJSON writes the name
+        enum:
+        - debug
+        - info
+        - warn
+        - error
+        type: string
       line:
         type: string
       msg:

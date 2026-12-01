@@ -2344,6 +2344,16 @@ const docTemplate = `{
         "log.Entry": {
             "type": "object",
             "properties": {
+                "level": {
+                    "description": "MarshalJSON writes the name",
+                    "type": "string",
+                    "enum": [
+                        "debug",
+                        "info",
+                        "warn",
+                        "error"
+                    ]
+                },
                 "line": {
                     "type": "string"
                 },
