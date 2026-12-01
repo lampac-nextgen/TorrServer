@@ -339,7 +339,7 @@ func startPrefetch() {
 	local := configuredDefaultTrackers()
 	urls := configuredTrackersListURLs()
 	if len(urls) == 0 {
-		setLoadedTrackers(gen, local, "")
+		setLoadedTrackers(gen, local, nil)
 		return
 	}
 
@@ -365,7 +365,7 @@ func startRefreshLoop() {
 	go trackersRefreshLoop(lifeCtx)
 }
 
-func setLoadedTrackers(gen uint64, trackers []string, logMsg string) {
+func setLoadedTrackers(gen uint64, trackers []string, record func()) {
 	if trackersFetchGen.Load() != gen {
 		return
 	}
@@ -376,8 +376,8 @@ func setLoadedTrackers(gen uint64, trackers []string, logMsg string) {
 	}
 	loadedTrackers = append([]string(nil), trackers...)
 	trackersMu.Unlock()
-	if logMsg != "" {
-		log.Info(logMsg, log.AttrSub, "trackers")
+	if record != nil {
+		record()
 	}
 }
 
@@ -387,10 +387,14 @@ func fetchTrackersAsync(ctx context.Context, gen uint64, urls []string, local []
 		if ctx.Err() != nil || errors.Is(err, context.Canceled) {
 			return
 		}
-		setLoadedTrackers(gen, local, "trackerslist fetch failed, using DefaultTrackers: "+err.Error())
+		setLoadedTrackers(gen, local, func() {
+			log.Warn("Trackers list fetch failed, using the local list", log.AttrSub, "trackers", "err", log.ErrText(err), "count", len(local))
+		})
 		return
 	}
-	setLoadedTrackers(gen, merged, fmt.Sprintf("trackerslist loaded from %s: %d remote + %d local", usedURL, remoteCount, len(merged)-remoteCount))
+	setLoadedTrackers(gen, merged, func() {
+		log.Info("Trackers list loaded", log.AttrSub, "trackers", "url", usedURL, "remote", remoteCount, "local", len(merged)-remoteCount)
+	})
 }
 
 func fetchTrackersFromURLs(ctx context.Context, gen uint64, urls []string, local []string) ([]string, string, int, error) {

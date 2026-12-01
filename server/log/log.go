@@ -379,3 +379,19 @@ func WebLogger() gin.HandlerFunc {
 		WebLogln(logStr)
 	}
 }
+
+// ErrText renders err on one line: the lines of a joined or multi-line error
+// are trimmed and joined with " | ", so a record stays a single line.
+func ErrText(err error) string {
+	if err == nil {
+		return ""
+	}
+	parts := strings.Split(err.Error(), "\n")
+	out := parts[:0]
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return strings.Join(out, " | ")
+}

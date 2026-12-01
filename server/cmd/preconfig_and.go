@@ -45,7 +45,7 @@ func Preconfig(dkill bool) {
 
 			select {
 			case <-done:
-				log.Info("Server stopped gracefully", log.AttrSub, "main")
+				log.Debug("Server stop finished", log.AttrSub, "main")
 			case <-time.After(5 * time.Second):
 				log.Warn("Server stop timeout, exiting forcefully", log.AttrSub, "main")
 				os.Exit(1)

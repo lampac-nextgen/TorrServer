@@ -488,3 +488,18 @@ func TestPinLevelAndFormat(t *testing.T) {
 		t.Fatal("format not reported")
 	}
 }
+
+func TestErrTextIsOneLine(t *testing.T) {
+	if got := ErrText(nil); got != "" {
+		t.Fatalf("nil error: %q", got)
+	}
+	err := errors.New("racing lookup:\n\tlookup a: no route to host\n\tcontext deadline exceeded\n")
+	got := ErrText(err)
+	want := "racing lookup: | lookup a: no route to host | context deadline exceeded"
+	if got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+	if strings.ContainsAny(got, "\n\t") {
+		t.Fatalf("still multi-line: %q", got)
+	}
+}

@@ -90,6 +90,7 @@ func (bt *BTServer) Connect() error {
 		return err
 	}
 	bt.client = client
+	tlog.Info("Listening", tlog.AttrSub, "btserver", "port", client.LocalPort())
 	bt.torrents = make(map[metainfo.Hash]*Torrent)
 	InitApiHelper(bt)
 	return nil
@@ -190,7 +191,7 @@ func (bt *BTServer) configure() {
 			tlog.Info("Listen port set", tlog.AttrSub, "btserver", "port", settings.BTsets.PeersListenPort)
 			bt.config.ListenPort = settings.BTsets.PeersListenPort
 		} else {
-			tlog.Info("Listen port is chosen at random", tlog.AttrSub, "btserver")
+			tlog.Debug("Listen port is chosen at random", tlog.AttrSub, "btserver")
 			bt.config.ListenPort = 0
 		}
 	}
@@ -214,7 +215,7 @@ func (bt *BTServer) configure() {
 		defer cancel()
 		bt.config.PublicIp4, err = publicip.Get4(ctx)
 		if err != nil {
-			tlog.Warn("Public IPv4 lookup failed", tlog.AttrSub, "btserver", "err", err)
+			tlog.Warn("Public IPv4 lookup failed", tlog.AttrSub, "btserver", "err", tlog.ErrText(err))
 		}
 	}
 	if bt.config.PublicIp4.To4() == nil { // possible IPv6 from publicip.Get4(ctx)
@@ -236,7 +237,7 @@ func (bt *BTServer) configure() {
 		defer cancel()
 		bt.config.PublicIp6, err = publicip.Get6(ctx)
 		if err != nil {
-			tlog.Warn("Public IPv6 lookup failed", tlog.AttrSub, "btserver", "err", err)
+			tlog.Warn("Public IPv6 lookup failed", tlog.AttrSub, "btserver", "err", tlog.ErrText(err))
 		}
 	}
 	if bt.config.PublicIp6.To16() == nil { // just 4 sure it's valid IPv6

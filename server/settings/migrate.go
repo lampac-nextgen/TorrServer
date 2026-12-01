@@ -131,14 +131,14 @@ func MigrateSettingsFromJson(jsonDB, bboltDB TorrServerDB) error {
 // MigrateViewedToJson migrates Viewed data from BBolt to JSON
 func MigrateViewedToJson(bboltDB, jsonDB TorrServerDB) error {
 	migrated, skipped, err := MigrateAll(bboltDB, jsonDB, "Viewed")
-	log.Info(fmt.Sprintf("Viewed->JSON: %d migrated, %d skipped", migrated, skipped), log.AttrSub, "settings")
+	log.Info("Viewed migrated", log.AttrSub, "settings", "to", "JSON", "migrated", migrated, "skipped", skipped)
 	return err
 }
 
 // MigrateViewedFromJson migrates Viewed data from JSON to BBolt
 func MigrateViewedFromJson(jsonDB, bboltDB TorrServerDB) error {
 	migrated, skipped, err := MigrateAll(jsonDB, bboltDB, "Viewed")
-	log.Info(fmt.Sprintf("Viewed->BBolt: %d migrated, %d skipped", migrated, skipped), log.AttrSub, "settings")
+	log.Info("Viewed migrated", log.AttrSub, "settings", "to", "BBolt", "migrated", migrated, "skipped", skipped)
 	return err
 }
 

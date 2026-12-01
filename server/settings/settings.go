@@ -262,8 +262,7 @@ func safeMigrate(source, target TorrServerDB, xpath, name, targetName string, cl
 			}
 		}
 	} else {
-		log.Info(fmt.Sprintf("No migration needed for %s/%s (already exists or no data)",
-			xpath, name), log.AttrSub, "settings")
+		log.Info("No migration needed (already exists or no data)", log.AttrSub, "settings", "bucket", xpath, "name", name)
 	}
 }
 
@@ -273,7 +272,7 @@ func safeMigrateAll(source, target TorrServerDB, xpath, targetName string, clear
 	}
 
 	migrated, skipped, err := MigrateAll(source, target, xpath)
-	log.Info(fmt.Sprintf("%s migration result: %d migrated, %d skipped", xpath, migrated, skipped), log.AttrSub, "settings")
+	log.Info("Migration result", log.AttrSub, "settings", "bucket", xpath, "migrated", migrated, "skipped", skipped)
 	if err != nil {
 		log.Error(fmt.Sprintf("Migration had errors: %v", err), log.AttrSub, "settings")
 	}
@@ -333,8 +332,7 @@ func logConfiguration(settingsInJson, viewedInJson bool) {
 		viewedLoc = "BBolt"
 	}
 
-	log.Info(fmt.Sprintf("Storage: Settings->%s, Viewed->%s, Torrents->BBolt",
-		settingsLoc, viewedLoc), log.AttrSub, "settings")
+	log.Info("Storage", log.AttrSub, "settings", "settings", settingsLoc, "viewed", viewedLoc, "torrents", "BBolt")
 }
 
 // SwitchSettingsStorage - simplified version

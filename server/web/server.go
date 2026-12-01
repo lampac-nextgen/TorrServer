@@ -61,10 +61,10 @@ var (
 // @externalDocs.description	OpenAPI
 // @externalDocs.url			https://swagger.io/resources/open-api/
 func Start() error {
-	log.Info("Start TorrServer", log.AttrSub, "server", "version", version.Version, "torrent", version.GetTorrentVersion())
+	log.Info("Start TorrServer", log.AttrSub, "server", "torrent", version.GetTorrentVersion())
 	ips := GetLocalIps()
 	if len(ips) > 0 {
-		log.Info("Local IPs", log.AttrSub, "server", "ips", ips)
+		log.Debug("Local IPs", log.AttrSub, "server", "count", len(ips), "ips", ips)
 	}
 	if settings.Ssl {
 		cert, key, changed, err := sslcerts.EnsureCert(settings.BTsets.SslCert, settings.BTsets.SslKey, certIPs())
