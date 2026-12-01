@@ -7,6 +7,8 @@ import (
 
 	"github.com/anacrolix/torrent"
 	"github.com/anacrolix/torrent/metainfo"
+
+	"server/log"
 )
 
 type TorrentDB struct {
@@ -42,6 +44,7 @@ func AddTorrent(torr *TorrentDB) {
 	}
 	buf, err := json.Marshal(torr)
 	if err != nil {
+		log.Error("Torrent not saved: encoding failed", log.AttrSub, "settings", "hash", torr.InfoHash.HexString(), "err", err)
 		return
 	}
 	dbMigrationLock.RLock()

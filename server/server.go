@@ -97,6 +97,7 @@ func cleanCache() {
 
 	dirs, err := os.ReadDir(settings.BTsets.TorrentsSavePath)
 	if err != nil {
+		log.Debug("Cannot read the cache directory", log.AttrSub, "server", "path", settings.BTsets.TorrentsSavePath, "err", err)
 		return
 	}
 

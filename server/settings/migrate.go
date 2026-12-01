@@ -85,6 +85,7 @@ func MigrateTorrents() {
 		for _, torr := range torrs {
 			spec, err := utils.ParseLink(torr.Magnet)
 			if err != nil {
+				log.Warn("Legacy torrent skipped: unreadable magnet", log.AttrSub, "settings", "name", torr.Name, "err", err)
 				continue
 			}
 

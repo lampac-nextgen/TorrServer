@@ -138,6 +138,7 @@ func shutdownServers() {
 		go func() {
 			defer wg.Done()
 			if err := srv.Shutdown(ctx); err != nil {
+				log.Warn("Server did not stop in time, connections closed", log.AttrSub, "http", "addr", srv.Addr, "err", err)
 				_ = srv.Close()
 			}
 		}()

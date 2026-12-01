@@ -315,6 +315,7 @@ func (h *tfsHandle) Read(ctx context.Context, dest []byte, off int64) (fuse.Read
 	rs := h.f.(io.ReadSeeker)
 
 	if _, err := rs.Seek(off, io.SeekStart); err != nil {
+		log.Debug("FUSE read: seek failed", log.AttrSub, "fuse", "offset", off, "err", err)
 		return nil, syscall.EIO
 	}
 	n, err := rs.Read(dest)

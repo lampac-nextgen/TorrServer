@@ -248,6 +248,14 @@ func RemTorrent(hashHex string) {
 
 	// Download the torrent before deleting it to get the "closed" status
 	torr := bts.GetTorrent(hash)
+	removed := []any{log.AttrSub, "torr", "hash", hashHex, "loaded", torr != nil}
+	if torr != nil {
+		title, _, _, _ := torr.Meta()
+		removed = append(removed, "title", title)
+	} else if row := GetTorrentDB(hash); row != nil {
+		removed = append(removed, "title", row.Title)
+	}
+	log.Info("Torrent removed by request", removed...)
 	if torr == nil {
 		// If the torrent isn't in memory, just delete it from the database and the files
 		RemTorrentDB(hash)
@@ -261,7 +269,6 @@ func RemTorrent(hashHex string) {
 	closedChan := torr.closed
 
 	// Clear from memory
-	log.Info("Torrent removed by request", log.AttrSub, "torr", "hash", hashHex)
 	if bts.RemoveTorrent(hash) {
 		// Waiting for confirmation from the library via the closed channel
 		select {
