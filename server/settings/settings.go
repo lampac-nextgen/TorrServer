@@ -295,26 +295,26 @@ func setupDatabaseRouting(bboltDB, jsonDB TorrServerDB, settingsInJson, viewedIn
 
 	if settingsInJson {
 		if err := dbRouter.RegisterRoute(jsonDB, "Settings"); err != nil {
-			log.Error("Error register Settings route", log.AttrSub, "settings", "err", err)
+			log.Error("Settings route register failed", log.AttrSub, "settings", "err", err)
 		}
 	} else {
 		if err := dbRouter.RegisterRoute(bboltDB, "Settings"); err != nil {
-			log.Error("Error register Settings route", log.AttrSub, "settings", "err", err)
+			log.Error("Settings route register failed", log.AttrSub, "settings", "err", err)
 		}
 	}
 
 	if viewedInJson {
 		if err := dbRouter.RegisterRoute(jsonDB, "Viewed"); err != nil {
-			log.Error("Error register Viewed route", log.AttrSub, "settings", "err", err)
+			log.Error("Viewed route register failed", log.AttrSub, "settings", "err", err)
 		}
 	} else {
 		if err := dbRouter.RegisterRoute(bboltDB, "Viewed"); err != nil {
-			log.Error("Error register Viewed route", log.AttrSub, "settings", "err", err)
+			log.Error("Viewed route register failed", log.AttrSub, "settings", "err", err)
 		}
 	}
 
 	if err := dbRouter.RegisterRoute(bboltDB, "Torrents"); err != nil {
-		log.Error("Error register Torrents route", log.AttrSub, "settings", "err", err)
+		log.Error("Torrents route register failed", log.AttrSub, "settings", "err", err)
 	}
 	tdb = NewDBReadCache(dbRouter)
 }

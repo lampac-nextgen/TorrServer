@@ -69,20 +69,20 @@ func torrentUpload(c *gin.Context) {
 
 		torrFile, err := fh.Open()
 		if err != nil {
-			log.Error("Upload torrent: open file failed", log.AttrSub, "api", "file", fh.Filename, "err", err)
+			log.Error("Uploaded file open failed", log.AttrSub, "api", "file", fh.Filename, "err", err)
 			continue
 		}
 
 		spec, err := utils.ParseFile(torrFile)
 		_ = torrFile.Close()
 		if err != nil {
-			log.Warn("Upload torrent: parse failed", log.AttrSub, "api", "file", fh.Filename, "err", err)
+			log.Warn("Uploaded file parse failed", log.AttrSub, "api", "file", fh.Filename, "err", err)
 			continue
 		}
 
 		tor, err := torr.AddTorrent(spec, title, poster, data, category)
 		if err != nil {
-			log.Error("Upload torrent: add failed", log.AttrSub, "api", "file", fh.Filename, "err", err)
+			log.Error("Uploaded torrent add failed", log.AttrSub, "api", "file", fh.Filename, "err", err)
 			continue
 		}
 

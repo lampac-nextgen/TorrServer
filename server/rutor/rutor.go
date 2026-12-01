@@ -22,6 +22,7 @@ import (
 	"server/rutor/utils"
 	"server/settings"
 	utils2 "server/torr/utils"
+	fmtutil "server/utils"
 )
 
 var (
@@ -89,16 +90,17 @@ func updateDB() bool {
 		}
 	}
 
+	began := time.Now()
 	fnTmp := filepath.Join(settings.Path, "rutor.tmp")
 	out, err := os.Create(fnTmp)
 	if err != nil {
-		log.Error("Error create file rutor.tmp", log.AttrSub, "rutor", "err", err)
+		log.Error("Rutor db temp file create failed", log.AttrSub, "rutor", "err", err)
 		return false
 	}
 
 	resp, err := http.Get(rutorDBURL)
 	if err != nil {
-		log.Error("Error connect to rutor db", log.AttrSub, "rutor", "err", err)
+		log.Error("Rutor db connect failed", log.AttrSub, "rutor", "err", err)
 		_ = out.Close()
 		_ = os.Remove(fnTmp)
 		return false
@@ -114,7 +116,7 @@ func updateDB() bool {
 	_, err = io.Copy(out, resp.Body)
 	_ = out.Close()
 	if err != nil {
-		log.Error("Error download rutor db", log.AttrSub, "rutor", "err", err)
+		log.Error("Rutor db download failed", log.AttrSub, "rutor", "err", err)
 		_ = os.Remove(fnTmp)
 		return false
 	}
@@ -124,14 +126,19 @@ func updateDB() bool {
 	if md5Tmp != md5Orig {
 		err = os.Remove(fnOrig)
 		if err != nil && !os.IsNotExist(err) {
-			log.Error("Error remove old rutor db", log.AttrSub, "rutor", "err", err)
+			log.Error("Rutor db remove old failed", log.AttrSub, "rutor", "err", err)
 			return false
 		}
 		err = os.Rename(fnTmp, fnOrig)
 		if err != nil {
-			log.Error("Error rename rutor db", log.AttrSub, "rutor", "err", err)
+			log.Error("Rutor db rename failed", log.AttrSub, "rutor", "err", err)
 			return false
 		}
+		var size int64
+		if fi, err := os.Stat(fnOrig); err == nil {
+			size = fi.Size()
+		}
+		log.Info("Rutor db updated", log.AttrSub, "rutor", "size", fmtutil.Format(float64(size)), "dur", time.Since(began).Round(time.Millisecond).String())
 		loadDB()
 		return true
 	} else {
@@ -157,7 +164,7 @@ func loadDBAt(g uint64) {
 
 		_, err := dec.Token()
 		if err != nil {
-			log.Error("Error read token rutor db", log.AttrSub, "rutor", "err", err)
+			log.Error("Rutor db read failed", log.AttrSub, "rutor", "err", err)
 			return
 		}
 
@@ -179,7 +186,7 @@ func loadDBAt(g uint64) {
 		log.Info("Rutor db indexed", log.AttrSub, "rutor", "torrents", len(torrs), "words", len(torrsearch.GetIDX()))
 
 	} else {
-		log.Error("Error load rutor db", log.AttrSub, "rutor", "err", err)
+		log.Error("Rutor db load failed", log.AttrSub, "rutor", "err", err)
 	}
 	utils2.FreeOSMemGC()
 }

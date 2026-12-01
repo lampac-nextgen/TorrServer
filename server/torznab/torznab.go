@@ -177,7 +177,7 @@ func indexerLabel(config settings.TorznabConfig) string {
 func searchOne(ctx context.Context, host, key, query, label, cat string, offset, limit int) []*models.TorrentDetails {
 	u, err := normalizeHost(host)
 	if err != nil {
-		log.Error("Error parsing Torznab host", log.AttrSub, "torznab", "err", err)
+		log.Error("Torznab host parse failed", log.AttrSub, "torznab", "err", err)
 		return nil
 	}
 
@@ -198,21 +198,21 @@ func searchOne(ctx context.Context, host, key, query, label, cat string, offset,
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		log.Error("Error creating Torznab request", log.AttrSub, "torznab", "err", err)
+		log.Error("Torznab request create failed", log.AttrSub, "torznab", "err", err)
 		return nil
 	}
 	version.SetRequest(req)
 
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		log.Error("Error connecting to Torznab", log.AttrSub, "torznab", "err", err)
+		log.Error("Torznab connect failed", log.AttrSub, "torznab", "err", err)
 		return nil
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
 	if err != nil {
-		log.Error("Error reading Torznab response", log.AttrSub, "torznab", "err", err)
+		log.Error("Torznab response read failed", log.AttrSub, "torznab", "err", err)
 		return nil
 	}
 
@@ -228,7 +228,7 @@ func searchOne(ctx context.Context, host, key, query, label, cat string, offset,
 
 	var torznabResp TorznabResponse
 	if err := xml.Unmarshal(body, &torznabResp); err != nil {
-		log.Error("Error decoding Torznab response", log.AttrSub, "torznab", "err", err)
+		log.Error("Torznab response decode failed", log.AttrSub, "torznab", "err", err)
 		return nil
 	}
 

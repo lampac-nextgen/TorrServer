@@ -91,7 +91,7 @@ func (ffs *FuseFS) Mount(mountPath string) error {
 		return errors.New("FUSE filesystem is already mounted")
 	}
 	if err := os.MkdirAll(mountPath, 0o755); err != nil {
-		log.Error("Error create FUSE mount point dir", log.AttrSub, "fuse", "err", err)
+		log.Error("FUSE mount point create failed", log.AttrSub, "fuse", "err", err)
 		return err
 	}
 
@@ -117,7 +117,7 @@ func (ffs *FuseFS) Mount(mountPath string) error {
 
 	srv, err := gofusefs.Mount(mountPath, ffs, opts)
 	if err != nil {
-		log.Error("Error mount FUSE filesystem", log.AttrSub, "fuse", "err", err)
+		log.Error("FUSE mount failed", log.AttrSub, "fuse", "err", err)
 		return err
 	}
 

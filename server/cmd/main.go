@@ -249,14 +249,14 @@ func watchDir(dir string, stop <-chan struct{}) {
 
 	watcher, err := fsnotify.NewWatcher() // Create a new filesystem watcher (event-based instead of polling).
 	if err != nil {
-		log.Error("Error creating watcher", log.AttrSub, "main", "err", err)
+		log.Error("Watcher create failed", log.AttrSub, "main", "err", err)
 		return
 	}
 	defer func() { _ = watcher.Close() }()
 
 	err = watcher.Add(path) // Add target directory to watcher to receive filesystem events.
 	if err != nil {
-		log.Error("Error adding directory to watcher", log.AttrSub, "main", "err", err)
+		log.Error("Watcher add directory failed", log.AttrSub, "main", "err", err)
 		return
 	}
 
@@ -289,18 +289,18 @@ func watchDir(dir string, stop <-chan struct{}) {
 
 				sp, err := utils.OpenTorrentFile(filename) // Parse the torrent file: read Bencode structure and extract metadata.
 				if err != nil {
-					log.Error("Error parse file name", log.AttrSub, "main", "err", err)
+					log.Error("Torrent file name parse failed", log.AttrSub, "main", "err", err)
 					return
 				}
 
 				tor, err := torr.AddTorrent(sp, "", "", "", "") // Add parsed torrent specification into active torrent engine.
 				if err != nil {
-					log.Error("Error parse torrent file", log.AttrSub, "main", "err", err)
+					log.Error("Torrent file parse failed", log.AttrSub, "main", "err", err)
 					return
 				}
 
 				if !tor.GotInfo() { // Check whether torrent metadata (info section) is available.
-					log.Error("Error get info from torrent", log.AttrSub, "main") // If metadata is missing, log error and skip processing.
+					log.Error("Torrent file has no metadata", log.AttrSub, "main") // If metadata is missing, log error and skip processing.
 					return
 				}
 
@@ -314,7 +314,7 @@ func watchDir(dir string, stop <-chan struct{}) {
 				// Safely remove the original torrent file before writing to database.
 				// This prevents reprocessing in case of repeated filesystem events.
 				if err := os.Remove(filename); err != nil {
-					log.Error("Error removing torrent file", log.AttrSub, "main", "err", err)
+					log.Error("Torrent file remove failed", log.AttrSub, "main", "err", err)
 				}
 			}()
 

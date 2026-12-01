@@ -100,6 +100,7 @@ func Start(token string) error {
 
 	if b.Me != nil {
 		botUsername = b.Me.Username
+		log.Info("Bot started", log.AttrSub, "tgbot", "username", botUsername)
 	}
 
 	if err := b.RemoveWebhook(); err != nil {

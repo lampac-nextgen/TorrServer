@@ -218,7 +218,7 @@ func SetBTSets(sets *BTSets) {
 	log.SyncDebug(sets.EnableDebug)
 	buf, err := json.Marshal(BTsets)
 	if err != nil {
-		log.Error("Error marshal btsets", log.AttrSub, "settings", "err", err)
+		log.Error("Settings encode failed", log.AttrSub, "settings", "err", err)
 		return
 	}
 	tdb.Set("Settings", "BitTorr", buf)
@@ -252,7 +252,7 @@ func SetDefaultConfig() {
 	if !ReadOnly {
 		buf, err := json.Marshal(BTsets)
 		if err != nil {
-			log.Error("Error marshal btsets", log.AttrSub, "settings", "err", err)
+			log.Error("Settings encode failed", log.AttrSub, "settings", "err", err)
 			return
 		}
 		tdb.Set("Settings", "BitTorr", buf)
@@ -291,7 +291,7 @@ func loadBTSets() {
 			}
 			return
 		}
-		log.Error("Error unmarshal btsets", log.AttrSub, "settings", "err", err)
+		log.Error("Settings decode failed", log.AttrSub, "settings", "err", err)
 	}
 	// initialize defaults on error
 	SetDefaultConfig()
