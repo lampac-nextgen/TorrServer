@@ -78,6 +78,19 @@ func NewBTS() *BTServer {
 // Connect does not log the config: reconnect calls it once a second while the
 // old uTP socket still holds the port. Callers log it once.
 func (bt *BTServer) Connect() error {
+	port, err := bt.connect()
+	if err != nil {
+		return err
+	}
+	// Written after bt.mu is released: a log write is disk I/O and Connect already
+	// holds the lock across torrent.NewClient.
+	tlog.Info("Listening", tlog.AttrSub, "btserver", "port", port)
+	tlog.Info("BitTorrent client", append([]any{tlog.AttrSub, "btserver"}, clientSummary(settings.BTsets)...)...)
+	return nil
+}
+
+// connect builds the client under bt.mu and returns its listen port.
+func (bt *BTServer) connect() (int, error) {
 	bt.mu.Lock()
 	defer bt.mu.Unlock()
 	bt.shutdownLocked()
@@ -87,14 +100,12 @@ func (bt *BTServer) Connect() error {
 	client, err := torrent.NewClient(bt.config)
 	if err != nil {
 		bt.shutdownLocked()
-		return err
+		return 0, err
 	}
 	bt.client = client
-	tlog.Info("Listening", tlog.AttrSub, "btserver", "port", client.LocalPort())
-	tlog.Info("BitTorrent client", append([]any{tlog.AttrSub, "btserver"}, clientSummary(settings.BTsets)...)...)
 	bt.torrents = make(map[metainfo.Hash]*Torrent)
 	InitApiHelper(bt)
-	return nil
+	return client.LocalPort(), nil
 }
 
 func (bt *BTServer) Disconnect() {

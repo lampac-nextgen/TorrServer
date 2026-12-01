@@ -412,19 +412,24 @@ func (t *Torrent) GetCache() *torrstor.Cache {
 }
 
 func (t *Torrent) drop() {
+	// The summary is written after muTorrent is released: a log write is disk I/O.
+	var summary []any
 	t.muTorrent.Lock()
-	defer t.muTorrent.Unlock()
 	if t.Torrent != nil {
 		st := t.Stats()
-		log.Info("Torrent summary", log.AttrSub, "torr", "hash", t.Torrent.InfoHash().HexString(),
+		summary = []any{log.AttrSub, "torr", "hash", t.Torrent.InfoHash().HexString(),
 			"read", utils2.Format(float64(st.BytesReadUsefulData.Int64())),
 			"uploaded", utils2.Format(float64(st.BytesWrittenData.Int64())),
-			"peak_speed", utils2.Format(t.PeakDownloadSpeed)+"/s",
-			"age", int64(time.Since(t.opened).Seconds()))
+			"peak_speed", utils2.Format(t.PeakDownloadSpeed) + "/s",
+			"age", int64(time.Since(t.opened).Seconds())}
 		t.Drop()
 		t.Torrent = nil
 	}
 	t.cache = nil
+	t.muTorrent.Unlock()
+	if summary != nil {
+		log.Info("Torrent summary", summary...)
+	}
 }
 
 func (t *Torrent) Close() bool {
