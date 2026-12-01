@@ -115,6 +115,12 @@ func (v *BTSets) String() string {
 	if c.TMDBSettings.APIKey != "" {
 		c.TMDBSettings.APIKey = "***"
 	}
+	if c.TrackersListURL != "" {
+		c.TrackersListURL = "***"
+	}
+	if c.DefaultTrackers != "" {
+		c.DefaultTrackers = "***"
+	}
 	c.TorznabUrls = append([]TorznabConfig(nil), v.TorznabUrls...)
 	for i := range c.TorznabUrls {
 		if c.TorznabUrls[i].Key != "" {

@@ -68,7 +68,7 @@ var blockedLimiter = log.NewLimiter(time.Minute)
 
 // noteBlocked writes the block to the main log (the access log has it only when enabled).
 func noteBlocked(c *gin.Context, reason string, extra ...any) {
-	client := c.ClientIP()
+	client := log.PeerIP(c)
 	ok, held := blockedLimiter.Allow(client + "|" + reason)
 	if !ok {
 		return

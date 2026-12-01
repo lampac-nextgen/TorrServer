@@ -24,11 +24,15 @@ func ChangedFields(old, next *BTSets) []string {
 }
 
 // Snapshot returns a copy of the current settings that later writes do not change.
-func Snapshot() *BTSets {
-	if BTsets == nil {
+func Snapshot() *BTSets { return Clone(BTsets) }
+
+// Clone copies s with its own TorznabUrls slice. SetBTSets can start a goroutine that
+// keeps writing to the settings it was given, so a diff for the log is taken from a copy.
+func Clone(s *BTSets) *BTSets {
+	if s == nil {
 		return nil
 	}
-	c := *BTsets
-	c.TorznabUrls = append([]TorznabConfig(nil), BTsets.TorznabUrls...)
+	c := *s
+	c.TorznabUrls = append([]TorznabConfig(nil), s.TorznabUrls...)
 	return &c
 }

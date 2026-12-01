@@ -27,6 +27,7 @@ type rotator struct {
 	f      *os.File
 	size   int64
 	onOpen func(*os.File)
+	closed bool
 }
 
 func openRotator(path string, max int64, keep int, onOpen func(*os.File)) (*rotator, error) {
@@ -104,7 +105,14 @@ func (r *rotator) Write(p []byte) (int, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.f == nil {
-		return 0, os.ErrClosed
+		if r.closed {
+			return 0, os.ErrClosed
+		}
+		// A reopen after a rotation failed earlier: try again on every write, so a
+		// transient error (no free descriptor) does not end logging for good.
+		if err := r.openLocked(); err != nil {
+			return 0, fmt.Errorf("log reopen: %w", err)
+		}
 	}
 	if r.size > 0 && r.size+int64(len(p)) > r.max {
 		if err := r.rotateLocked(); err != nil && r.f == nil {
@@ -119,6 +127,7 @@ func (r *rotator) Write(p []byte) (int, error) {
 func (r *rotator) Close() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.closed = true
 	if r.f == nil {
 		return nil
 	}

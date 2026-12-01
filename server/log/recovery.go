@@ -13,7 +13,7 @@ import (
 func Recovery() gin.HandlerFunc {
 	// gin logs to this writer itself; the record below replaces it.
 	return gin.CustomRecoveryWithWriter(io.Discard, func(c *gin.Context, recovered any) {
-		l := With(AttrSub, "web", "method", c.Request.Method, "path", c.Request.URL.Path, "client", c.ClientIP())
+		l := With(AttrSub, "web", "method", c.Request.Method, "path", c.Request.URL.Path, "client", PeerIP(c))
 		if recovered == http.ErrAbortHandler {
 			// The deliberate way for a handler to drop a connection, not a fault.
 			l.Debug("Handler aborted the request")

@@ -436,7 +436,7 @@ func fetchTrackersFromURLs(ctx context.Context, gen uint64, urls []string, local
 			return nil, "", 0, err
 		}
 		log.Warn("Trackers list fetch failed", log.AttrSub, "trackers", "url", log.SafeLink(listURL), "err", err)
-		errs = append(errs, listURL+": "+err.Error())
+		errs = append(errs, log.SafeLink(listURL)+": "+err.Error())
 	}
 	return nil, "", 0, fmt.Errorf("all URLs failed: %s", strings.Join(errs, "; "))
 }
@@ -448,6 +448,11 @@ func fetchTrackersFromURL(ctx context.Context, listURL string, local []string) (
 	}
 	resp, err := trackersHTTPClient.Do(req)
 	if err != nil {
+		// A *url.Error repeats the whole URL, query (passkey) included.
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err
+		}
 		return nil, 0, err
 	}
 	defer func() { _ = resp.Body.Close() }()

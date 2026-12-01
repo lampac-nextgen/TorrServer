@@ -358,9 +358,11 @@ func SetSettings(set *sets.BTSets) {
 		return
 	}
 	before := sets.Snapshot()
+	// Copy first: SetBTSets may start a goroutine that keeps writing to set.
+	incoming := sets.Clone(set)
 	sets.SetBTSets(set)
 	utils.InvalidateTrackersCache()
-	log.Info("Settings saved", log.AttrSub, "torr", "changed", changedList(sets.ChangedFields(before, sets.BTsets)))
+	log.Info("Settings saved", log.AttrSub, "torr", "changed", changedList(sets.ChangedFields(before, incoming)))
 	log.Info("Applying settings: dropping all torrents", log.AttrSub, "torr")
 	dropAllTorrent()
 	time.Sleep(time.Second * 1)

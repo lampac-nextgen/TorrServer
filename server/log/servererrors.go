@@ -1,6 +1,7 @@
 package log
 
 import (
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -38,12 +39,10 @@ func ServerErrors() gin.HandlerFunc {
 			return
 		}
 		args := []any{AttrSub, "web", "method", c.Request.Method, "path", c.Request.URL.Path,
-			"status", status, "dur", time.Since(start).Round(time.Millisecond), "client", c.ClientIP()}
+			"status", status, "dur", time.Since(start).Round(time.Millisecond), "client", PeerIP(c)}
 		if err := c.Errors.Last(); err != nil {
 			msg := strings.Join(strings.Fields(err.Error()), " ")
-			if len(msg) > 200 {
-				msg = msg[:200] + "..."
-			}
+			msg = Cut(msg, 200)
 			args = append(args, "err", msg)
 		}
 		if held > 0 {
@@ -51,6 +50,18 @@ func ServerErrors() gin.HandlerFunc {
 		}
 		Error("Request failed", args...)
 	}
+}
+
+// PeerIP is the address of the connection that sent the request. Records use it, not
+// c.ClientIP(): gin trusts X-Forwarded-For from any peer, so that value is whatever the
+// client wrote, and the WAF decides by the socket address too.
+func PeerIP(c *gin.Context) string {
+	host, _, err := net.SplitHostPort(c.Request.RemoteAddr)
+	if err != nil {
+		host = strings.Trim(c.Request.RemoteAddr, "[]")
+	}
+	host, _, _ = strings.Cut(host, "%")
+	return host
 }
 
 // MarkFailureLogged tells ServerErrors that the failure of this request is in the log.

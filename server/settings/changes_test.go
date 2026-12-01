@@ -2,6 +2,7 @@ package settings
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -31,5 +32,12 @@ func TestSnapshotIsIndependent(t *testing.T) {
 	BTsets.TorznabUrls[0].Host = "b"
 	if snap.CacheSize != 1 || snap.TorznabUrls[0].Host != "a" {
 		t.Fatalf("snapshot follows the live settings: %+v", snap)
+	}
+}
+
+func TestStringMasksTrackerLists(t *testing.T) {
+	s := &BTSets{TrackersListURL: "https://h/l?passkey=SECRET", DefaultTrackers: "http://t/announce?passkey=SECRET"}
+	if got := s.String(); strings.Contains(got, "SECRET") {
+		t.Fatalf("String leaks: %s", got)
 	}
 }

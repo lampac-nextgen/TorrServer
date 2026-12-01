@@ -89,7 +89,7 @@ func noteAuthFailure(c *gin.Context) {
 	if header == "" && !tg {
 		return
 	}
-	client := c.ClientIP()
+	client := log.PeerIP(c)
 	ok, held := authFailLimiter.Allow(client)
 	if !ok {
 		return
@@ -116,11 +116,12 @@ func basicUser(header string) string {
 	if err != nil {
 		return "-"
 	}
-	user, _, _ := strings.Cut(string(raw), ":")
-	if len(user) > 64 {
-		user = user[:64] + "..."
+	// Without a colon this is not a user:password pair; it may be a password or token.
+	user, _, ok := strings.Cut(string(raw), ":")
+	if !ok {
+		return "-"
 	}
-	return user
+	return log.Cut(user, 64)
 }
 
 func CheckAuth() gin.HandlerFunc {

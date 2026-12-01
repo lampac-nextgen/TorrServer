@@ -3,6 +3,7 @@ package log
 import (
 	"net/url"
 	"strings"
+	"unicode/utf8"
 )
 
 const safeMax = 64
@@ -43,9 +44,15 @@ func SafeURL(raw string) string {
 	return u.Scheme + "://" + u.Host
 }
 
-func cut(s string) string {
-	if len(s) > safeMax {
-		return s[:safeMax] + "..."
+func cut(s string) string { return Cut(s, safeMax) }
+
+// Cut shortens s to at most n bytes without splitting a multi-byte character.
+func Cut(s string, n int) string {
+	if len(s) <= n {
+		return s
 	}
-	return s
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n] + "..."
 }

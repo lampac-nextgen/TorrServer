@@ -106,7 +106,7 @@ func updateWAF(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	log.Info("WAF lists updated", log.AttrSub, "api", "client", c.ClientIP(),
+	log.Info("WAF lists updated", log.AttrSub, "api", "client", log.PeerIP(c),
 		"whitelist", countEntries(*req.Whitelist), "blacklist", countEntries(*req.Blacklist), "referers", countEntries(*req.Referers))
 	c.JSON(http.StatusOK, snapshotToResponse(snap))
 }

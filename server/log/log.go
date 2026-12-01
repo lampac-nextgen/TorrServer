@@ -17,6 +17,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -30,7 +31,16 @@ var (
 var (
 	logFile    *rotator
 	webLogFile *rotator
+	// filesMu guards webLog, logFile and webLogFile: Close and InitWith replace them
+	// while request goroutines read webLog.
+	filesMu sync.RWMutex
 )
+
+func getWebLog() *log.Logger {
+	filesMu.RLock()
+	defer filesMu.RUnlock()
+	return webLog
+}
 
 // Options configures Init.
 type Options struct {
@@ -59,6 +69,11 @@ func Init(path, webpath string) {
 // an error: a log file that cannot be opened is reported on stderr and the
 // server keeps logging there.
 func InitWith(o Options) {
+	// A second Init (the embedded host stops and starts the server) must not leave the
+	// previous files open.
+	closeFiles()
+	filesMu.Lock()
+	defer filesMu.Unlock()
 	path, webpath := o.Path, o.WebPath
 	shared := path != "" && webpath != "" && filepath.Clean(path) == filepath.Clean(webpath)
 	if path != "" {
@@ -135,21 +150,21 @@ func (stdBridge) Write(p []byte) (int, error) {
 // Close closes the log files and goes back to stderr.
 func Close() {
 	core.setWriter(os.Stderr)
-	if logFile != nil {
-		_ = logFile.Close()
-		if webLogFile == logFile {
-			webLogFile = nil
-			webLog = nil
-		}
-		logFile = nil
-	}
-	if webLogFile != nil {
-		_ = webLogFile.Close()
-		webLogFile = nil
-		webLog = nil
-	}
+	closeFiles()
 	log.SetOutput(os.Stderr)
 	log.SetFlags(log.LstdFlags)
+}
+
+func closeFiles() {
+	filesMu.Lock()
+	defer filesMu.Unlock()
+	if logFile != nil {
+		_ = logFile.Close()
+	}
+	if webLogFile != nil && webLogFile != logFile {
+		_ = webLogFile.Close()
+	}
+	logFile, webLogFile, webLog = nil, nil, nil
 }
 
 var levelPinned atomic.Bool
@@ -338,14 +353,14 @@ func Panic(msg string, r any) {
 }
 
 func WebLogln(v ...interface{}) {
-	if webLog != nil {
-		webLog.Println(v...)
+	if wl := getWebLog(); wl != nil {
+		wl.Println(v...)
 	}
 }
 
 func WebLogger() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if webLog == nil {
+		if getWebLog() == nil {
 			c.Next()
 			return
 		}
