@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -193,5 +194,32 @@ func TestSetLogLevelRecordsTheChange(t *testing.T) {
 	last = es[len(es)-1]
 	if last.Level != log.LevelInfo || !strings.Contains(last.Line, "from=debug") {
 		t.Errorf("back to info: %+v", last)
+	}
+}
+
+// A magnet carries tracker passkeys in its tr= parameters; the log must keep only the hash and name.
+func TestAddTorrentDoesNotLogPasskeys(t *testing.T) {
+	r := logsEngine(t)
+	r.POST("/add", func(c *gin.Context) {
+		addTorrent(torrReqJS{Link: c.Query("link")}, c)
+	})
+	link := "magnet:?xt=urn:btih:zz&dn=Show&tr=http%3A%2F%2Ft.example%2Fann%3Fpk%3Dtopsecretpasskey"
+	w := doLogs(r, http.MethodPost, "/add?link="+url.QueryEscape(link), "")
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	es := log.Search(log.Query{MinLevel: log.LevelDebug, Contains: "Add torrent"})
+	if len(es) == 0 {
+		t.Fatal("no Add torrent record")
+	}
+	named := false
+	for _, e := range es {
+		if strings.Contains(e.Line, "topsecretpasskey") {
+			t.Errorf("passkey in the log: %s", e.Line)
+		}
+		named = named || strings.Contains(e.Line, "dn=Show")
+	}
+	if !named {
+		t.Error("the magnet name is missing from the Add torrent record")
 	}
 }

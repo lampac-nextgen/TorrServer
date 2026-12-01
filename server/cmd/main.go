@@ -203,7 +203,7 @@ func run(argv []string) int {
 	}
 
 	if params.ProxyURL != "" {
-		log.Info("Proxy configured from CLI", log.AttrSub, "main", "url", params.ProxyURL, "mode", settings.Args.ProxyMode)
+		log.Info("Proxy configured from CLI", log.AttrSub, "main", "url", log.SafeURL(params.ProxyURL), "mode", settings.Args.ProxyMode)
 	}
 
 	if params.ForceHTTPS && !params.Ssl {

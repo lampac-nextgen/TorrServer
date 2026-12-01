@@ -95,7 +95,7 @@ func addTorrent(req torrReqJS, c *gin.Context) {
 		return
 	}
 
-	log.Info("Add torrent", log.AttrSub, "api", "link", req.Link)
+	log.Info("Add torrent", log.AttrSub, "api", "link", log.SafeLink(req.Link))
 	req.Link = strings.ReplaceAll(req.Link, "&amp;", "&")
 
 	var torrSpec *torrent.TorrentSpec
