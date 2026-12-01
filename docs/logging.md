@@ -19,13 +19,33 @@ The debug setting in the web UI raises the level to `debug` and back to `info`, 
 2026-12-01T10:05:12.770Z ERROR [dlna] listen failed err="address already in use" src=dlna.go:123
 ```
 
-Times are UTC. Values with spaces are quoted, and a newline in a value cannot start a new record. `src` (file and line) is added to debug and error records. A recovered panic is one `ERROR` record followed by the stack.
+Times are UTC. Values with spaces are quoted, and a newline in a value cannot start a new record. An error that spans several lines (for example a failed address lookup) is written on one line, its parts joined with ` | `. `src` (file and line) is added to debug and error records. A recovered panic is one `ERROR` record followed by the stack.
 
 ## JSON format
 
 ```json
 {"ts":"2026-12-01T10:00:04.310Z","lvl":"warn","sub":"tgbot","msg":"Telegram: status edit failed","err":"timeout"}
 ```
+
+## Records worth knowing
+
+Data is in fields, so it can be filtered by `sub` or searched in the web UI.
+
+| Record | Subsystem | Fields |
+| --- | --- | --- |
+| `Storage` | settings | `settings`, `viewed`, `torrents` |
+| `Migration result` | settings | `bucket`, `migrated`, `skipped` |
+| `Trackers list loaded` | trackers | `url`, `remote`, `local` |
+| `Trackers list fetch failed, using the local list` | trackers | `err`, `count` (warn) |
+| `Listening` | btserver | `port`, the BitTorrent port after the client is up |
+| `Loading torrent from DB` | torr | `hash`, once per torrent however many requests ask for it |
+| `Torrent closed by idle timeout`, `Torrent dropped by request`, `Torrent removed by request` | torr | `hash`, the reason a torrent was closed |
+| `Create cache`, `Close cache` | cache | `name`, `hash`; on close also `age` (seconds the cache lived) and `filled` (bytes held) |
+| `Log level changed` | api | `from`, `to`; a switch to `debug` is a `warn` so it shows at any level |
+
+A `Close cache` with none of the three torrent records before it for the same hash means the server stopped or the BitTorrent client was replaced (saving settings does that).
+
+`Local IPs` and the stop of the server are `debug`; `Server stopped` is written once at `info`.
 
 ## Library messages
 
@@ -38,6 +58,10 @@ The last 500 records are kept in memory. The calls below need the same authoriza
 - `GET /logs?level=&sub=&q=&limit=` returns them with the current level and the list of subsystems.
 - `POST /logs/level` with `{"level":"debug"}` changes the level until restart. It answers `403` in read-only mode.
 - `GET /logs/download` returns the log file, or the buffer when no file is configured.
+
+## Logs in the web UI
+
+The Logs dialog (sidebar, the More sheet on a phone, or the command palette) shows the same records. It filters by level, subsystem and text, refreshes every 2.5 seconds while it is open, changes the server level (same as `POST /logs/level`) and downloads the log. It shows at most the last 500 records.
 
 ## Web access log
 
