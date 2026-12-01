@@ -643,7 +643,7 @@ func startupConfig(p args) []any {
 	}
 	out := []any{
 		"data_dir", p.Path, "log_file", logFile,
-		"log_level", log.LevelName(log.GetLevel()), "log_format", log.CurrentFormat().String(),
+		"log_level", strings.ToLower(strings.TrimSpace(log.LevelName(log.GetLevel()))), "log_format", log.CurrentFormat().String(),
 		"web_log", p.WebLogPath != "",
 		"port", p.Port, "ssl", p.Ssl,
 	}

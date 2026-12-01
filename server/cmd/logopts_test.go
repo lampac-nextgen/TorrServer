@@ -77,6 +77,9 @@ func TestStartupConfigHasNoSecrets(t *testing.T) {
 			t.Fatalf("secret in the configuration record: %v", got)
 		}
 	}
+	if got["log_level"] != strings.TrimSpace(got["log_level"].(string)) || got["log_level"] != strings.ToLower(got["log_level"].(string)) {
+		t.Fatalf("log_level = %q, want the bare lower-case name", got["log_level"])
+	}
 	if _, ok := got["ssl_port"]; !ok {
 		t.Fatal("ssl_port missing with --ssl")
 	}
