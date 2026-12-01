@@ -201,3 +201,21 @@ func TestWAFConfigRefusesDamagedSettingsFile(t *testing.T) {
 		t.Fatal("damaged file was moved aside")
 	}
 }
+
+// "Reset settings" must not change where the settings live.
+func TestSetDefaultConfigKeepsStorage(t *testing.T) {
+	initStorageTest(t)
+	for _, kind := range []string{StorageYAML, StorageJSON, StorageBBolt} {
+		BTsets.SettingsStorage, BTsets.ViewedStorage = kind, kind
+		SetDefaultConfig()
+		if BTsets.SettingsKind() != kind || BTsets.ViewedKind() != kind {
+			t.Fatalf("after reset on %s: settings=%s viewed=%s", kind, BTsets.SettingsKind(), BTsets.ViewedKind())
+		}
+		if BTsets.StoreSettingsInJson != (kind == StorageJSON) {
+			t.Fatalf("legacy flag out of step on %s", kind)
+		}
+		if BTsets.CacheSize != 64*1024*1024 {
+			t.Fatal("defaults not applied")
+		}
+	}
+}

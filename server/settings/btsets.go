@@ -270,6 +270,12 @@ func SetDefaultConfig() {
 	sets.ResponsiveMode = true
 	sets.ShowFSActiveTorr = true
 	sets.StoreSettingsInJson = true
+	// A reset must not move the data: keep the backends in use
+	if BTsets != nil {
+		sets.SettingsStorage, sets.ViewedStorage = BTsets.SettingsKind(), BTsets.ViewedKind()
+		sets.StoreSettingsInJson = sets.SettingsStorage == StorageJSON
+		sets.StoreViewedInJson = sets.ViewedStorage == StorageJSON
+	}
 	sets.EnableLPD = true
 	sets.LPDIPv6 = false
 	sets.EnableBonjour = true
