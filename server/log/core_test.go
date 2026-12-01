@@ -430,3 +430,61 @@ func TestSyncDebug(t *testing.T) {
 		t.Fatal("a pinned level was changed by EnableDebug")
 	}
 }
+
+func TestSearchFiltersAndSubsystems(t *testing.T) {
+	capture(t, LevelDebug, FormatText)
+	With(AttrSub, "stream").Debug("seek", "n", 1)
+	With(AttrSub, "stream").Warn("slow peer")
+	With(AttrSub, "dht").Info("bootstrapped")
+	Error("no sub")
+
+	if got := Search(Query{MinLevel: LevelWarn}); len(got) != 2 {
+		t.Errorf("warn+: %d records", len(got))
+	}
+	if got := Search(Query{MinLevel: LevelDebug, Sub: "stream"}); len(got) != 2 {
+		t.Errorf("sub=stream: %d records", len(got))
+	}
+	if got := Search(Query{MinLevel: LevelDebug, Contains: "BOOT"}); len(got) != 1 || got[0].Sub != "dht" {
+		t.Errorf("contains: %+v", got)
+	}
+	if got := Search(Query{MinLevel: LevelDebug, Limit: 2}); len(got) != 2 || got[1].Msg != "no sub" {
+		t.Errorf("limit keeps the newest: %+v", got)
+	}
+	if got := Search(Query{MinLevel: LevelDebug, Contains: "absent"}); len(got) != 0 {
+		t.Errorf("no match returned %d", len(got))
+	}
+	if got := Subsystems(); strings.Join(got, ",") != "dht,stream" {
+		t.Errorf("subsystems: %v", got)
+	}
+}
+
+func TestEntryJSONUsesLevelName(t *testing.T) {
+	capture(t, LevelInfo, FormatText)
+	With(AttrSub, "web").Warn("careful")
+	b, err := json.Marshal(Recent())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []map[string]any
+	if err := json.Unmarshal(b, &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 || out[0]["level"] != "warn" || out[0]["sub"] != "web" || out[0]["msg"] != "careful" {
+		t.Fatalf("got %s", b)
+	}
+}
+
+func TestPinLevelAndFormat(t *testing.T) {
+	capture(t, LevelInfo, FormatJSON)
+	t.Cleanup(func() { levelPinned.Store(false) })
+	levelPinned.Store(false)
+	SetLevel(LevelWarn)
+	PinLevel()
+	SyncDebug(true)
+	if GetLevel() != LevelWarn {
+		t.Fatal("pinned level was changed")
+	}
+	if CurrentFormat() != FormatJSON {
+		t.Fatal("format not reported")
+	}
+}

@@ -78,6 +78,11 @@ func SetupRoute(route gin.IRouter) {
 
 	authorized.GET("/runtime/status", runtimeStatus)
 
+	// Logs
+	authorized.GET("/logs", getLogs)
+	authorized.POST("/logs/level", setLogLevel)
+	authorized.GET("/logs/download", downloadLogs)
+
 	if config.Args != nil && config.Args.Pprof {
 		mountPprof(authorized)
 	}

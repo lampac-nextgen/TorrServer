@@ -171,6 +171,17 @@ func SyncDebug(on bool) {
 // tests and embedded hosts use it to capture or redirect output.
 func SetOutput(w io.Writer, f Format) { core.configure(w, f) }
 
+// PinLevel stops the EnableDebug setting from changing the level, as when the
+// level was set on the command line. The logs API uses it after an explicit change.
+func PinLevel() { levelPinned.Store(true) }
+
+// CurrentFormat returns the output format.
+func CurrentFormat() Format {
+	core.mu.Lock()
+	defer core.mu.Unlock()
+	return core.format
+}
+
 // SetLevel changes the level at run time.
 func SetLevel(l slog.Level) { core.level.Set(l) }
 

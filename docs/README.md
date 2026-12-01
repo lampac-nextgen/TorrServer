@@ -19,6 +19,7 @@ Start with [Installation](installation.md) or [Docker](docker.md), then open <ht
 ## Tune and operate it
 
 - [Retrackers](retrackers.md): adding trackers to torrents.
+- [Logging](logging.md): levels, text and JSON format, rotation, the logs API.
 - [Memory use](memory.md): why systemd shows more memory than the process holds, and how to check.
 
 ## Integrations

@@ -1,7 +1,10 @@
 package log
 
 import (
+	"encoding/json"
 	"log/slog"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -17,6 +20,17 @@ type Entry struct {
 	Sub   string     `json:"sub,omitempty"`
 	Msg   string     `json:"msg"`
 	Line  string     `json:"line"`
+}
+
+// MarshalJSON writes the level as its name ("info"), the way the API shows it.
+func (e Entry) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		Time  time.Time `json:"time"`
+		Level string    `json:"level"`
+		Sub   string    `json:"sub,omitempty"`
+		Msg   string    `json:"msg"`
+		Line  string    `json:"line"`
+	}{e.Time, jsonLevel(e.Level), e.Sub, e.Msg, e.Line})
 }
 
 // ring is a fixed-size overwrite-oldest buffer of recent records.
@@ -75,5 +89,54 @@ func RecentLines() []string {
 	for i, e := range es {
 		out[i] = e.Line
 	}
+	return out
+}
+
+// Query selects buffered records.
+type Query struct {
+	// MinLevel keeps records at this level or above. The zero value is info:
+	// pass LevelDebug to keep everything.
+	MinLevel slog.Level
+	// Sub keeps one subsystem; empty keeps all.
+	Sub string
+	// Contains keeps records whose text has this substring (case-insensitive).
+	Contains string
+	// Limit keeps only the newest N records; 0 keeps all.
+	Limit int
+}
+
+// Search returns the buffered records that match q, oldest first.
+func Search(q Query) []Entry {
+	all := core.ring.snapshot()
+	needle := strings.ToLower(q.Contains)
+	out := all[:0:0]
+	for _, e := range all {
+		if e.Level < q.MinLevel || (q.Sub != "" && e.Sub != q.Sub) {
+			continue
+		}
+		if needle != "" && !strings.Contains(strings.ToLower(e.Line), needle) {
+			continue
+		}
+		out = append(out, e)
+	}
+	if q.Limit > 0 && len(out) > q.Limit {
+		out = out[len(out)-q.Limit:]
+	}
+	return out
+}
+
+// Subsystems lists the subsystems present in the buffer, sorted.
+func Subsystems() []string {
+	seen := map[string]struct{}{}
+	for _, e := range core.ring.snapshot() {
+		if e.Sub != "" {
+			seen[e.Sub] = struct{}{}
+		}
+	}
+	out := make([]string, 0, len(seen))
+	for s := range seen {
+		out = append(out, s)
+	}
+	slices.Sort(out)
 	return out
 }
