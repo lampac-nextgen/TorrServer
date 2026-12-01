@@ -1,5 +1,27 @@
 basePath: /
 definitions:
+  api.LogsResponse:
+    properties:
+      capacity:
+        description: Capacity is how many records the buffer keeps.
+        type: integer
+      entries:
+        items:
+          $ref: '#/definitions/log.Entry'
+        type: array
+      format:
+        description: 'Format is the file format: text or json.'
+        type: string
+      level:
+        description: 'Level is the current log level: debug, info, warn, error or
+          none.'
+        type: string
+      subsystems:
+        description: Subsystems lists the subsystems present in the buffer.
+        items:
+          type: string
+        type: array
+    type: object
   api.RuntimeMemory:
     properties:
       cache_capacity:
@@ -167,6 +189,11 @@ definitions:
       Width:
         type: integer
     type: object
+  api.logLevelReq:
+    properties:
+      level:
+        type: string
+    type: object
   api.mediaBaseResponse:
     properties:
       base:
@@ -243,6 +270,17 @@ definitions:
     - blacklist
     - referers
     - whitelist
+    type: object
+  log.Entry:
+    properties:
+      line:
+        type: string
+      msg:
+        type: string
+      sub:
+        type: string
+      time:
+        type: string
     type: object
   models.TorrentDetails:
     properties:
@@ -1183,6 +1221,80 @@ paths:
       summary: Update GStreamer configuration
       tags:
       - GStreamer
+  /logs:
+    get:
+      description: Returns the newest records of the in-memory log buffer, oldest
+        first, with the current level.
+      parameters:
+      - description: 'Minimum level: debug (default), info, warn, error'
+        in: query
+        name: level
+        type: string
+      - description: Only this subsystem, for example stream
+        in: query
+        name: sub
+        type: string
+      - description: Only records containing this text (case-insensitive)
+        in: query
+        name: q
+        type: string
+      - description: Newest N records (default 200, max 1000)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.LogsResponse'
+      security:
+      - BasicAuth: []
+      summary: Recent log records
+      tags:
+      - API
+  /logs/download:
+    get:
+      description: Returns the log file when one is configured (-l), otherwise the
+        in-memory buffer as text.
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: string
+      security:
+      - BasicAuth: []
+      summary: Download the log
+      tags:
+      - API
+  /logs/level:
+    post:
+      consumes:
+      - application/json
+      description: Changes the log level until the server restarts. It also stops
+        the debug setting from changing the level.
+      parameters:
+      - description: 'level: debug, info, warn, error or none'
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.logLevelReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.logLevelReq'
+      security:
+      - BasicAuth: []
+      summary: Change the log level
+      tags:
+      - API
   /magnets:
     get:
       description: Get HTML of magnet links.
