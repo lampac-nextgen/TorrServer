@@ -84,7 +84,7 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "revision": "309432780e6787fb85db09f65df99d3a"
   }, {
     "url": "index.html",
-    "revision": "c55ea1339c0862e9dba220938b275d07"
+    "revision": "2df1753da4425c7e836f794c9903265a"
   }, {
     "url": "icon.png",
     "revision": "4a7a2fa5a2a3c9bbfde8e92aaeab2cf4"
@@ -125,7 +125,7 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "static/useTranslation-C1cd4cvw.js",
     "revision": null
   }, {
-    "url": "static/useTorrentDetail-C-bHhplk.js",
+    "url": "static/useTorrentDetail-HVZYosYU.js",
     "revision": null
   }, {
     "url": "static/useThemePreference-tSc6sMnt.js",
@@ -176,10 +176,10 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "static/localPrefs-C6BvauQz.js",
     "revision": null
   }, {
-    "url": "static/index-O-1V1_ms.js",
+    "url": "static/index-CmOLzlPD.js",
     "revision": null
   }, {
-    "url": "static/index-Bujr7bid.css",
+    "url": "static/index-CagTLFQs.css",
     "revision": null
   }, {
     "url": "static/hosts-DAwG383U.js",
@@ -215,76 +215,76 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "static/authCredentials-CwzgbLMT.js",
     "revision": null
   }, {
-    "url": "static/VideoPlayer-D5qL6gOi.js",
+    "url": "static/VideoPlayer-BNO67MC_.js",
     "revision": null
   }, {
     "url": "static/UnsafeButton-CweZH9P8.js",
     "revision": null
   }, {
-    "url": "static/SettingsDialog-DBB77vy7.js",
+    "url": "static/SettingsDialog-BLmWma00.js",
     "revision": null
   }, {
-    "url": "static/ServerStatusDialog-D0pGJ15C.js",
+    "url": "static/ServerStatusDialog-CFmhLF26.js",
     "revision": null
   }, {
-    "url": "static/SearchDialog-B_oP47AS.js",
+    "url": "static/SearchDialog-CwNVl47_.js",
     "revision": null
   }, {
-    "url": "static/RemoveAllDialog-DG4aNDCu.js",
+    "url": "static/RemoveAllDialog-BZ1mVq04.js",
     "revision": null
   }, {
-    "url": "static/PosterPicker-CeHI35nu.js",
+    "url": "static/PosterPicker-BFly95rz.js",
     "revision": null
   }, {
-    "url": "static/PWAInstallationGuide-DLyotaqT.js",
+    "url": "static/PWAInstallationGuide-CF6E6oM0.js",
     "revision": null
   }, {
-    "url": "static/MultiAddDialog-CF_nOiQD.js",
+    "url": "static/MultiAddDialog-DuwnkmXM.js",
     "revision": null
   }, {
     "url": "static/ModalOpenContext-DrgwwJuQ.js",
     "revision": null
   }, {
-    "url": "static/LogsDialog-_U6eGo8k.js",
+    "url": "static/LogsDialog-CEw_5msn.js",
     "revision": null
   }, {
-    "url": "static/ImportLibraryDialog-BkiVtndo.js",
+    "url": "static/ImportLibraryDialog-DX_r_Bl1.js",
     "revision": null
   }, {
-    "url": "static/ExportLibraryDialog-CdMgGCle.js",
+    "url": "static/ExportLibraryDialog-CCMEdDzU.js",
     "revision": null
   }, {
-    "url": "static/EditTorrentDialog-5sRAAhf3.js",
+    "url": "static/EditTorrentDialog-CC7GuDvN.js",
     "revision": null
   }, {
-    "url": "static/DonateSnackbar-DIFMx90-.js",
+    "url": "static/DonateSnackbar-_SN6XfFh.js",
     "revision": null
   }, {
-    "url": "static/DonateDialog-oyYQk4lm.js",
+    "url": "static/DonateDialog-D7vdREQ9.js",
     "revision": null
   }, {
-    "url": "static/DetailsDialog-DxJJ-aiy.js",
+    "url": "static/DetailsDialog-CuAwXVmz.js",
     "revision": null
   }, {
-    "url": "static/CommandPalette-C08Pu5_o.js",
+    "url": "static/CommandPalette-DVxBkGTK.js",
     "revision": null
   }, {
-    "url": "static/CloseServerDialog-UhqU60DO.js",
+    "url": "static/CloseServerDialog-C0FoPhxG.js",
     "revision": null
   }, {
-    "url": "static/CategoriesDrawer-DIZDz2Jp.js",
+    "url": "static/CategoriesDrawer-DOYVZaHE.js",
     "revision": null
   }, {
     "url": "static/AppDialog-BsGzl7GJ.js",
     "revision": null
   }, {
-    "url": "static/AndroidInstallBanner-DDK9LHBr.js",
+    "url": "static/AndroidInstallBanner-Dvyt8MLk.js",
     "revision": null
   }, {
-    "url": "static/AddDialog-BaADed6C.js",
+    "url": "static/AddDialog-DhXJiem8.js",
     "revision": null
   }, {
-    "url": "static/AboutDialog-BbOfy-Z0.js",
+    "url": "static/AboutDialog-D6R6e3Xd.js",
     "revision": null
   }, {
     "url": "brand/logo-light.svg",
