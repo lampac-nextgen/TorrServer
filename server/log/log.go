@@ -118,6 +118,7 @@ func redirectOnOpen(f *os.File) {
 // the log.Printf calls that have not been migrated yet share the format.
 func applySink(w io.Writer, f Format) {
 	core.configure(w, f)
+	BridgeLibrary()
 	log.SetFlags(0)
 	log.SetPrefix("")
 	log.SetOutput(stdBridge{})

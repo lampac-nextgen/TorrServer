@@ -19,6 +19,7 @@ import (
 	"github.com/anacrolix/torrent"
 	"github.com/anacrolix/torrent/metainfo"
 
+	tlog "server/log"
 	"server/settings"
 	"server/torr/storage/torrstor"
 	"server/torr/utils"
@@ -142,6 +143,10 @@ func (bt *BTServer) configure() {
 	cliVers := userAgent
 
 	bt.config.Debug = settings.BTsets.EnableDebug
+	// Route the client's own log through server/log: same file, format and
+	// level. The filter follows the level at connect time; the client is
+	// rebuilt when settings change.
+	bt.config.Logger = tlog.LibraryLogger()
 	bt.config.DisableIPv6 = !settings.BTsets.EnableIPv6
 	bt.config.DisableTCP = settings.BTsets.DisableTCP
 	bt.config.DisableUTP = settings.BTsets.DisableUTP
