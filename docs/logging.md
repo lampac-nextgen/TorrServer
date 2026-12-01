@@ -46,6 +46,9 @@ Data is in fields, so it can be filtered by `sub` or searched in the web UI.
 | `Authentication failed` | auth | `client`, `method`, `user` (never the password); only when credentials were sent, once per client a minute |
 | `Shutdown requested`, `Shutdown refused: read-only mode` | api | `client`, `reason` |
 | `WAF lists updated` | api | `client`, entry counts |
+| `Configuration` | main | one record at launch: `data_dir`, `log_file`, `log_level`, `log_format`, `port`, `ssl`, `read_only`, `http_auth`, which of `webdav`, `fuse`, `telegram` are on, the proxy as `scheme://host`; no tokens, keys or passwords |
+| `BitTorrent client` | btserver | `dht`, `pex`, `lpd`, `upnp`, `tcp`, `utp`, `ipv6`, `upload`, `encryption`, `connections`, rate limits, `cache`, `disk`, `readahead`, `preload`, written each time the client starts |
+| `Settings saved`, `Settings reset to defaults` | torr | `changed`: the names of the settings that differ, never their values |
 | `Log level changed` | api | `from`, `to`; a switch to `debug` is a `warn` so it shows at any level |
 
 Links in records are reduced to what is safe to share: a magnet keeps its hash and name (`xt`, `dn`) and loses the tracker URLs with their passkeys, and a proxy URL is written as `scheme://host`.

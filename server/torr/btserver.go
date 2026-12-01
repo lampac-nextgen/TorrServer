@@ -91,6 +91,7 @@ func (bt *BTServer) Connect() error {
 	}
 	bt.client = client
 	tlog.Info("Listening", tlog.AttrSub, "btserver", "port", client.LocalPort())
+	tlog.Info("BitTorrent client", append([]any{tlog.AttrSub, "btserver"}, clientSummary(settings.BTsets)...)...)
 	bt.torrents = make(map[metainfo.Hash]*Torrent)
 	InitApiHelper(bt)
 	return nil

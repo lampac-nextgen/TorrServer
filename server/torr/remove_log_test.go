@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"server/log"
+	"server/settings"
 	"server/torr/offlinetest"
 )
 
@@ -51,5 +52,35 @@ func TestRemoveTorrentIsLogged(t *testing.T) {
 	got = removalRecords(live.Spec.InfoHash.HexString(), began)
 	if len(got) != 1 || !strings.Contains(got[0], "loaded=true") || !strings.Contains(got[0], `title="Live show"`) {
 		t.Fatalf("loaded removal: %v", got)
+	}
+}
+
+// Saving settings logs which settings changed, by name.
+func TestSetSettingsLogsChangedNames(t *testing.T) {
+	offlinetest.Prepare(t)
+	bt := NewBTS()
+	InitApiHelper(bt)
+	if err := bt.Connect(); err != nil {
+		t.Fatalf("Connect: %v", err)
+	}
+	t.Cleanup(bt.Disconnect)
+
+	next := settings.Snapshot()
+	next.ConnectionsLimit = 31
+	next.TMDBSettings.APIKey = "tmdb-secret-key"
+	began := time.Now()
+	SetSettings(next)
+
+	var line string
+	for _, e := range log.Search(log.Query{MinLevel: log.LevelDebug, Sub: "torr", Contains: "Settings saved"}) {
+		if !e.Time.Before(began) {
+			line = e.Line
+		}
+	}
+	if !strings.Contains(line, "changed=TMDBSettings,ConnectionsLimit") {
+		t.Fatalf("record = %q", line)
+	}
+	if strings.Contains(line, "tmdb-secret-key") {
+		t.Fatalf("a value is in the record: %s", line)
 	}
 }

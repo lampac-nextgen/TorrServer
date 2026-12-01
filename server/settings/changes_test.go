@@ -1,0 +1,35 @@
+package settings
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestChangedFieldsNamesWithoutValues(t *testing.T) {
+	a := &BTSets{CacheSize: 64, EnableDLNA: true, TMDBSettings: TMDBConfig{APIKey: "k1"}}
+	b := &BTSets{CacheSize: 128, EnableDLNA: true, TMDBSettings: TMDBConfig{APIKey: "k2"},
+		TorznabUrls: []TorznabConfig{{Host: "h", Key: "secret"}}}
+	got := ChangedFields(a, b)
+	want := []string{"CacheSize", "TorznabUrls", "TMDBSettings"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v want %v", got, want)
+	}
+	if got := ChangedFields(a, a); len(got) != 0 {
+		t.Fatalf("identical settings reported %v", got)
+	}
+	if ChangedFields(nil, b) != nil || ChangedFields(a, nil) != nil {
+		t.Fatal("nil input must give nil")
+	}
+}
+
+func TestSnapshotIsIndependent(t *testing.T) {
+	old := BTsets
+	t.Cleanup(func() { BTsets = old })
+	BTsets = &BTSets{CacheSize: 1, TorznabUrls: []TorznabConfig{{Host: "a"}}}
+	snap := Snapshot()
+	BTsets.CacheSize = 2
+	BTsets.TorznabUrls[0].Host = "b"
+	if snap.CacheSize != 1 || snap.TorznabUrls[0].Host != "a" {
+		t.Fatalf("snapshot follows the live settings: %+v", snap)
+	}
+}

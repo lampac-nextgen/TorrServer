@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/alexflint/go-arg"
@@ -53,5 +54,30 @@ func TestLogOptionsRejectsBadValues(t *testing.T) {
 		if _, err := logOptions(parseLogArgs(t, argv...)); err == nil {
 			t.Errorf("%v accepted", argv)
 		}
+	}
+}
+
+func TestStartupConfigHasNoSecrets(t *testing.T) {
+	p := args{
+		Path: "/data", Port: "8090", Ssl: true, SslPort: "8091", HttpAuth: true,
+		TGToken: "123456:SECRETTOKEN", ProxyURL: "socks5://user:hunter2@proxy.example:1080", ProxyMode: "full",
+		SslKey: "/etc/key.pem", IPs: []string{"10.0.0.1", "10.0.0.2"},
+	}
+	attrs := startupConfig(p)
+	got := map[string]any{}
+	for i := 0; i+1 < len(attrs); i += 2 {
+		got[attrs[i].(string)] = attrs[i+1]
+	}
+	if got["data_dir"] != "/data" || got["http_auth"] != true || got["telegram"] != true ||
+		got["proxy"] != "socks5://proxy.example:1080" || got["bind"] != "10.0.0.1,10.0.0.2" || got["ssl_port"] != "8091" {
+		t.Fatalf("config = %v", got)
+	}
+	for _, v := range got {
+		if s, ok := v.(string); ok && (strings.Contains(s, "SECRETTOKEN") || strings.Contains(s, "hunter2") || strings.Contains(s, "key.pem")) {
+			t.Fatalf("secret in the configuration record: %v", got)
+		}
+	}
+	if _, ok := got["ssl_port"]; !ok {
+		t.Fatal("ssl_port missing with --ssl")
 	}
 }

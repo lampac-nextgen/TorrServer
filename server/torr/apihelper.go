@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -334,6 +335,14 @@ func sortTorrentsByAdded(ret []*Torrent, db map[metainfo.Hash]*Torrent) {
 	})
 }
 
+// changedList renders the names of the changed settings, "none" when nothing differs.
+func changedList(names []string) string {
+	if len(names) == 0 {
+		return "none"
+	}
+	return strings.Join(names, ",")
+}
+
 func DropTorrent(hashHex string) {
 	hash, ok := parseHash(hashHex)
 	if !ok {
@@ -348,8 +357,10 @@ func SetSettings(set *sets.BTSets) {
 		log.Warn("Set settings refused: read-only DB mode", log.AttrSub, "torr")
 		return
 	}
+	before := sets.Snapshot()
 	sets.SetBTSets(set)
 	utils.InvalidateTrackersCache()
+	log.Info("Settings saved", log.AttrSub, "torr", "changed", changedList(sets.ChangedFields(before, sets.BTsets)))
 	log.Info("Applying settings: dropping all torrents", log.AttrSub, "torr")
 	dropAllTorrent()
 	time.Sleep(time.Second * 1)
@@ -387,8 +398,10 @@ func SetDefSettings() {
 		log.Warn("Reset settings refused: read-only DB mode", log.AttrSub, "torr")
 		return
 	}
+	before := sets.Snapshot()
 	sets.SetDefaultConfig()
 	utils.InvalidateTrackersCache()
+	log.Info("Settings reset to defaults", log.AttrSub, "torr", "changed", changedList(sets.ChangedFields(before, sets.BTsets)))
 	log.Info("Applying settings: dropping all torrents", log.AttrSub, "torr")
 	dropAllTorrent()
 	time.Sleep(time.Second * 1)

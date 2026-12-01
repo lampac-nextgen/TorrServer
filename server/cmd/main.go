@@ -223,6 +223,8 @@ func run(argv []string) int {
 		return 1
 	}
 
+	log.Info("Configuration", append([]any{log.AttrSub, "main"}, startupConfig(params)...)...)
+
 	if err := server.Start(); err != nil {
 		log.Error("Server start failed", log.AttrSub, "main", "err", err)
 		return 1
@@ -631,6 +633,41 @@ func logOptions(p args) (log.Options, error) {
 }
 
 // execArgs maps the parsed command line to the process-wide settings.
+// startupConfig is the launch configuration as log fields: where data and logs live,
+// which ports and listeners are on and which optional parts are enabled. Paths and flags
+// only; the Telegram token, proxy credentials and certificate keys are not included.
+func startupConfig(p args) []any {
+	logFile := p.LogPath
+	if logFile == "" {
+		logFile = "stderr"
+	}
+	out := []any{
+		"data_dir", p.Path, "log_file", logFile,
+		"log_level", log.LevelName(log.GetLevel()), "log_format", log.CurrentFormat().String(),
+		"web_log", p.WebLogPath != "",
+		"port", p.Port, "ssl", p.Ssl,
+	}
+	if p.Ssl {
+		out = append(out, "ssl_port", p.SslPort, "force_https", p.ForceHTTPS, "https_only", p.HTTPSOnly, "http_media", p.HTTPMedia)
+	}
+	if len(p.IPs) > 0 {
+		out = append(out, "bind", strings.Join(p.IPs, ","))
+	}
+	out = append(out, "read_only", p.RDB, "http_auth", p.HttpAuth, "search_without_auth", p.SearchWA,
+		"shutdown_api", !p.NoShutdown, "pprof", p.Pprof, "dont_kill", p.DontKill,
+		"webdav", p.WebDAV, "fuse", p.FusePath != "", "telegram", p.TGToken != "")
+	if p.TorrentsDir != "" {
+		out = append(out, "watch_dir", p.TorrentsDir)
+	}
+	if p.ProxyURL != "" {
+		out = append(out, "proxy", log.SafeURL(p.ProxyURL), "proxy_mode", p.ProxyMode)
+	}
+	if p.TorrentAddr != "" {
+		out = append(out, "torrent_addr", p.TorrentAddr)
+	}
+	return out
+}
+
 func execArgs(params args) *settings.ExecArgs {
 	return &settings.ExecArgs{
 		Port:            params.Port,
