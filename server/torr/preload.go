@@ -87,6 +87,11 @@ func (t *Torrent) Preload(index int, size int64) {
 		timeout = time.Minute
 	}
 
+	hash := file.Torrent().InfoHash().HexString()
+	started := time.Now()
+	log.Info("Preload started", log.AttrSub, "preload", "hash", hash, "file", file.DisplayPath(),
+		"target", utils2.Format(float64(size)), "file_size", utils2.Format(float64(file.Length())))
+
 	// Create a stop channel for the logging goroutine
 	logStopChan := make(chan struct{})
 	defer close(logStopChan) // Ensure logging stops when function returns
@@ -95,6 +100,7 @@ func (t *Torrent) Preload(index int, size int64) {
 	go func(stopChan <-chan struct{}) {
 		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()
+		ticks := 0
 
 		for {
 			select {
@@ -108,15 +114,21 @@ func (t *Torrent) Preload(index int, size int64) {
 				if stat != state.TorrentPreload {
 					return
 				}
-				st := torrent.Stats()
-				statStr := fmt.Sprint(file.Torrent().InfoHash().HexString(), " ",
-					utils2.Format(float64(preloaded)), " / ",
-					utils2.Format(float64(target)), " Speed: ",
-					utils2.Format(speed), " Peers: ",
-					st.ActivePeers, " / ",
-					st.TotalPeers, " [ Seeds: ",
-					st.ConnectedSeeders, " ]")
-				log.Debug("Preload progress", log.AttrSub, "preload", "status", statStr)
+				ticks++
+				// The tick is one second; info every fifth keeps a long preload visible
+				// without a line per second, debug keeps every tick.
+				lvl := log.LevelDebug
+				if ticks%preloadInfoEvery == 0 {
+					lvl = log.LevelInfo
+				}
+				if log.Enabled(lvl) {
+					attrs := preloadAttrs(hash, preloaded, target, speed, torrent.Stats())
+					if lvl == log.LevelInfo {
+						log.Info("Preload progress", attrs...)
+					} else {
+						log.Debug("Preload progress", attrs...)
+					}
+				}
 				t.AddExpiredTime(timeout)
 			case <-stopChan:
 				return
@@ -306,10 +318,35 @@ func (t *Torrent) Preload(index int, size int64) {
 	t.muTorrent.Unlock()
 
 	if finalStat == state.TorrentPreload {
-		st := torrent.Stats()
-		log.Info("Preload finished", log.AttrSub, "preload", "hash", file.Torrent().InfoHash().HexString(),
-			"peers", st.ActivePeers, "total_peers", st.TotalPeers, "seeds", st.ConnectedSeeders)
+		t.muTorrent.Lock()
+		preloaded, speed := t.PreloadedBytes, t.DownloadSpeed
+		t.muTorrent.Unlock()
+		// size is the target clamped to the file; PreloadSize is what was asked for.
+		target := size
+		preloaded = min(preloaded, target)
+		elapsed := time.Since(started)
+		attrs := preloadAttrs(hash, preloaded, target, speed, torrent.Stats())
+		attrs = append(attrs, "elapsed", elapsed.Truncate(10*time.Millisecond))
+		if secs := elapsed.Seconds(); secs > 0 {
+			attrs = append(attrs, "avg_speed", utils2.Format(float64(preloaded)/secs)+"/s")
+		}
+		log.Info("Preload finished", attrs...)
 	}
+}
+
+// preloadInfoEvery is how many one-second ticks pass between info progress records.
+const preloadInfoEvery = 5
+
+// preloadAttrs are the fields every preload record carries: how much of the target is
+// read, the download speed and the swarm.
+func preloadAttrs(hash string, preloaded, target int64, speed float64, st torrent.TorrentStats) []any {
+	attrs := []any{log.AttrSub, "preload", "hash", hash,
+		"preloaded", utils2.Format(float64(preloaded)), "target", utils2.Format(float64(target))}
+	if target > 0 {
+		attrs = append(attrs, "percent", int(preloaded*100/target))
+	}
+	return append(attrs, "speed", utils2.Format(speed)+"/s",
+		"peers", st.ActivePeers, "total_peers", st.TotalPeers, "seeds", st.ConnectedSeeders)
 }
 
 // preloadSpans splits a preload into [0, head) and [tail, fileLen).
