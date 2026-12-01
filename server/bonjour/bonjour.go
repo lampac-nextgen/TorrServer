@@ -55,13 +55,13 @@ func Start() {
 	}
 	port, err := strconv.Atoi(webPort)
 	if err != nil || port <= 0 {
-		log.TLogln("Bonjour: invalid web port", webPort)
+		log.Warn("Bonjour: invalid web port", log.AttrSub, "bonjour", "port", webPort)
 		return
 	}
 
 	ifaces, ips := advertiseAddrs()
 	if len(ips) == 0 {
-		log.TLogln("Bonjour: no suitable interface addresses")
+		log.Info("Bonjour: no suitable interface addresses", log.AttrSub, "bonjour")
 		return
 	}
 
@@ -96,7 +96,7 @@ func stopLocked() {
 		s.Shutdown()
 	}
 	if len(servers) > 0 {
-		log.TLogln("Bonjour: stopped")
+		log.Info("Bonjour: stopped", log.AttrSub, "bonjour")
 	}
 	servers = nil
 }
@@ -115,11 +115,11 @@ func baseTXT() []string {
 func register(name, service string, port int, host string, ips []string, txt []string, ifaces []net.Interface) {
 	srv, err := newAnnouncer(name, service, port, host, ips, txt, ifaces)
 	if err != nil {
-		log.TLogln("Bonjour: register", service, "failed:", err)
+		log.Warn("Bonjour: register failed", log.AttrSub, "bonjour", "service", service, "err", err)
 		return
 	}
 	servers = append(servers, srv)
-	log.TLogln("Bonjour: advertising", name, "as", service, "on", host+":"+strconv.Itoa(port), "("+strings.Join(ips, ",")+")")
+	log.Info("Bonjour: advertising", log.AttrSub, "bonjour", "name", name, "service", service, "addr", host+":"+strconv.Itoa(port), "ips", strings.Join(ips, ","))
 }
 
 func instanceName() string {
@@ -173,7 +173,7 @@ func stripLocalSuffix(s string) string {
 func advertiseAddrs() ([]net.Interface, []string) {
 	ifaces, err := listIfaces()
 	if err != nil {
-		log.TLogln("Bonjour: list interfaces:", err)
+		log.Error("Bonjour: list interfaces", log.AttrSub, "bonjour", "err", err)
 		return nil, nil
 	}
 

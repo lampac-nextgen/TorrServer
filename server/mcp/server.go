@@ -57,5 +57,5 @@ func Handler() http.Handler {
 }
 
 func logMCPReady() {
-	log.TLogln("MCP Streamable HTTP endpoint /mcp")
+	log.Info("MCP Streamable HTTP endpoint /mcp", log.AttrSub, "mcp")
 }

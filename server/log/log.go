@@ -1,8 +1,8 @@
 // Package log is the process logger: levelled, structured (key=value or JSON),
 // with a ring of recent records and size-based rotation.
 //
-// TLogln stays as an Info-level shim so existing call sites keep working while
-// they move to Debug/Info/Warn/Error with attributes.
+// Log with Debug/Info/Warn/Error and key/value attributes, and name the
+// subsystem with log.AttrSub ("stream", "dht", ...).
 package log
 
 import (
@@ -324,14 +324,6 @@ func Panic(msg string, r any) {
 		return
 	}
 	std.log(LevelError, fmt.Sprintf("%s: %v", msg, r), []any{AttrStack, string(debug.Stack())})
-}
-
-// TLogln logs at info level, joining the arguments like fmt.Sprintln.
-// Deprecated: use Info, Warn or Error with attributes.
-func TLogln(v ...interface{}) {
-	if std.enabled(LevelInfo) {
-		std.log(LevelInfo, strings.TrimRight(fmt.Sprintln(v...), "\n"), nil)
-	}
 }
 
 func WebLogln(v ...interface{}) {

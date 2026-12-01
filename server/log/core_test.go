@@ -227,14 +227,6 @@ func TestFormattedHelpers(t *testing.T) {
 	}
 }
 
-func TestTLoglnIsInfo(t *testing.T) {
-	buf := capture(t, LevelInfo, FormatText)
-	TLogln("Error rem sets", "a/b", ", error:", errors.New("x"))
-	if !strings.Contains(buf.String(), "INFO  Error rem sets a/b , error: x\n") {
-		t.Fatalf("got %q", buf.String())
-	}
-}
-
 func TestStdLogBridge(t *testing.T) {
 	buf := capture(t, LevelInfo, FormatText)
 	applySink(buf, FormatText)

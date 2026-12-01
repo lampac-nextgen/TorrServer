@@ -1,8 +1,9 @@
 package version
 
 import (
-	"log"
 	"runtime/debug"
+
+	tlog "server/log"
 )
 
 // Version is set at build time via -ldflags "-X server/version.Version=..." (GoReleaser {{.Version}})
@@ -11,7 +12,7 @@ var Version = "NextGen.148"
 func GetTorrentVersion() string {
 	bi, ok := debug.ReadBuildInfo()
 	if !ok {
-		log.Printf("Failed to read build info")
+		tlog.Warn("Failed to read build info", tlog.AttrSub, "version")
 		return ""
 	}
 	for _, dep := range bi.Deps {

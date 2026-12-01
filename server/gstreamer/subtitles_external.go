@@ -8,13 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
+	tlog "server/log"
 	"server/settings"
 )
 
@@ -173,7 +173,7 @@ func (t *Task) loadExternalSubtitles(ctx context.Context, base string) {
 
 	tracks, failed, err := fetchExternalSubtitles(ctx, base)
 	if err != nil {
-		log.Printf("[gst] external subtitles for %s/%s: %v", t.ID, t.FileID, err)
+		tlog.Warn("External subtitles failed", tlog.AttrSub, "gst", "task", t.ID, "file", t.FileID, "err", err)
 		return
 	}
 
@@ -183,7 +183,7 @@ func (t *Task) loadExternalSubtitles(ctx context.Context, base string) {
 	}
 	t.externalAttempts++
 	if t.externalAttempts >= maxExternalSubtitleAttempts {
-		log.Printf("[gst] external subtitles for %s/%s: giving up on %d track(s) after %d attempts", t.ID, t.FileID, failed, t.externalAttempts)
+		tlog.Warn("External subtitles: giving up", tlog.AttrSub, "gst", "task", t.ID, "file", t.FileID, "tracks", failed, "attempts", t.externalAttempts)
 		return
 	}
 	t.externalMu.Lock()
@@ -212,7 +212,7 @@ func fetchExternalSubtitles(ctx context.Context, base string) ([]externalSubtitl
 	for i, item := range list {
 		vtt, err := httpGetLimited(ctx, base+"?track="+strconv.Itoa(item.Index)+"&format=vtt", maxExternalSubtitleSize)
 		if err != nil {
-			log.Printf("[gst] external subtitle %q: %v", item.Name, err)
+			tlog.Warn("External subtitle failed", tlog.AttrSub, "gst", "name", item.Name, "err", err)
 			if !isPermanentSubtitleError(err) {
 				failed++
 			}

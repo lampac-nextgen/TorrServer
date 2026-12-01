@@ -332,7 +332,7 @@ func loadTorrent(path, host string) (ret []interface{}) {
 
 	tor := torr.GetTorrent(hash)
 	if tor == nil {
-		log.TLogln("Dlna error get info from torrent", hash)
+		log.Warn("Cannot get torrent info", log.AttrSub, "dlna", "hash", hash)
 		return
 	}
 	if len(tor.Files()) == 0 {
@@ -379,18 +379,14 @@ func getLink(host, path string) string {
 func getObjFromTorrent(path, parent, host string, torr *torr.Torrent, file *state.TorrentFileStat) (ret interface{}) {
 	mime, err := mt.MimeTypeByPath(file.Path)
 	if err != nil {
-		if settings.BTsets.EnableDebug {
-			log.TLogln("Can't detect mime type", err)
-		}
+		log.Debug("Can't detect mime type", log.AttrSub, "dlna", "err", err)
 		return
 	}
 	// TODO: handle subtitles for media
 	if !mime.IsMedia() {
 		return
 	}
-	if settings.BTsets.EnableDebug {
-		log.TLogln("mime type", mime.String(), file.Path)
-	}
+	log.Debug("Mime type", log.AttrSub, "dlna", "mime", mime.String(), "path", file.Path)
 
 	// Only the subfolders will be displayed
 	fileName := strings.TrimPrefix(filepath.ToSlash(file.Path), filepath.Base(torr.Name())+"/")

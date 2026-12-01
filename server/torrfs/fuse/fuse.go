@@ -51,10 +51,10 @@ func FuseAutoMount() {
 	if settings.Args.FusePath != "" {
 		ffs := GetFuseFS()
 		if !ffs.enabled {
-			log.TLogln("FUSE mount")
+			log.Info("FUSE mount", log.AttrSub, "fuse")
 			err := ffs.Mount(settings.Args.FusePath)
 			if err != nil {
-				log.TLogln("Failed to auto-mount FUSE filesystem:", err)
+				log.Error("Failed to auto-mount FUSE filesystem", log.AttrSub, "fuse", "err", err)
 				os.Exit(1)
 			}
 		}
@@ -91,7 +91,7 @@ func (ffs *FuseFS) Mount(mountPath string) error {
 		return errors.New("FUSE filesystem is already mounted")
 	}
 	if err := os.MkdirAll(mountPath, 0o755); err != nil {
-		log.TLogln("Error create FUSE mount point dir:", err)
+		log.Error("Error create FUSE mount point dir", log.AttrSub, "fuse", "err", err)
 		return err
 	}
 
@@ -117,13 +117,13 @@ func (ffs *FuseFS) Mount(mountPath string) error {
 
 	srv, err := gofusefs.Mount(mountPath, ffs, opts)
 	if err != nil {
-		log.TLogln("Error mount FUSE filesystem:", err)
+		log.Error("Error mount FUSE filesystem", log.AttrSub, "fuse", "err", err)
 		return err
 	}
 
 	ffs.server = srv
 	ffs.enabled = true
-	log.TLogln("FUSE filesystem mounted at", mountPath)
+	log.Info("FUSE filesystem mounted", log.AttrSub, "fuse", "path", mountPath)
 	go ffs.server.Wait()
 	return nil
 }
@@ -145,7 +145,7 @@ func (ffs *FuseFS) Unmount() error {
 	ffs.tfs = nil
 	ffs.p = ""
 
-	log.TLogln("FUSE filesystem unmounted")
+	log.Info("FUSE filesystem unmounted", log.AttrSub, "fuse")
 	return nil
 }
 
@@ -181,7 +181,7 @@ func (ffs *FuseFS) Getattr(ctx context.Context, fh gofusefs.FileHandle, out *fus
 func (ffs *FuseFS) Readdir(ctx context.Context) (gofusefs.DirStream, syscall.Errno) {
 	des, err := fs.ReadDir(ffs.tfs, ".")
 	if err != nil {
-		log.TLogln("FUSE root Readdir error:", err)
+		log.Error("FUSE root Readdir error", log.AttrSub, "fuse", "err", err)
 		return nil, errno(err)
 	}
 

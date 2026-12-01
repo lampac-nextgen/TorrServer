@@ -10,7 +10,7 @@ import (
 
 func FuseAutoMount() {
 	if settings.Args.FusePath != "" {
-		log.TLogln("Windows not support FUSE")
+		log.Info("Windows not support FUSE", log.AttrSub, "fuse")
 	}
 }
 

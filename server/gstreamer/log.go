@@ -15,11 +15,11 @@ func gstDebugf(format string, args ...any) {
 	if !settings.IsDebug() {
 		return
 	}
-	log.TLogln("[GStreamer] debug:", fmt.Sprintf(format, args...))
+	log.Debug(fmt.Sprintf(format, args...), log.AttrSub, "gst")
 }
 
 func gstErrorf(format string, args ...any) {
-	log.TLogln("[GStreamer] error:", fmt.Sprintf(format, args...))
+	log.Error(fmt.Sprintf(format, args...), log.AttrSub, "gst")
 }
 
 func gstTaskDebugf(task *Task, format string, args ...any) {
