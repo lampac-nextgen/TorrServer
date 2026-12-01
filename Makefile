@@ -399,8 +399,14 @@ check-all: lint-all test web-check ## Every required gate (real-server e2e stays
 TEST_PKGS = $(shell cd server && $(GO_BINARY) list ./... | grep -v '/docs$$')
 BENCH_PKGS := ./subs ./torr/storage/torrstor ./torrshash ./torrfs ./web/api
 
-test: ## Race tests; coverage profile at server/coverage.out
-	cd server && $(GO_BINARY) test -race -count=1 -timeout=10m -coverprofile=coverage.out -covermode=atomic $(TEST_PKGS)
+# CI splits the race run into SHARDS jobs. SHARD is 1-based; the defaults run every package.
+SHARD ?= 1
+SHARDS ?= 1
+COVER_OUT ?= coverage.out
+SHARD_PKGS = $(shell cd server && $(GO_BINARY) list ./... | grep -v '/docs$$' | awk 'NR % $(SHARDS) == $(SHARD) % $(SHARDS)')
+
+test: ## Race tests; coverage profile at server/coverage.out (SHARD=i SHARDS=n runs one slice)
+	cd server && $(GO_BINARY) test -race -count=1 -timeout=10m -coverprofile=$(COVER_OUT) -covermode=atomic $(SHARD_PKGS)
 
 bench: ## In-process benches; results at server/bench.txt
 	cd server && $(GO_BINARY) test -run='^$$' -bench=. -benchmem -benchtime=200ms -count=1 $(BENCH_PKGS) | tee bench.txt

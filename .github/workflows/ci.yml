@@ -18,7 +18,7 @@ permissions:
 # Job graph (see docs/testing.md):
 #
 #   changes ─┬─ lint ─────────────┐
-#            ├─ test ─────────────┤
+#            ├─ test-shard ×2 ─ test (coverage merge) ─┤
 #            ├─ bench ────────────┤
 #            ├─ goreleaser-check ─┤
 #            ├─ web-check ─┐      │
@@ -147,31 +147,69 @@ jobs:
       - name: golangci-lint run
         run: golangci-lint run ./...
 
-  test:
-    name: Race Tests & Coverage
+  # The race run is split in two. Each shard writes its own coverage profile; `test` merges them.
+  test-shard:
+    name: Race tests (shard ${{ matrix.shard }}/2)
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
-    permissions:
-      contents: read
-      actions: write
-      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
       - name: Set up Go
+        id: go
         uses: ./.github/actions/setup-go
+        with:
+          build-cache: test-${{ matrix.shard }}
 
       - name: Run unit tests with race detector
-        run: make test
+        run: make test SHARD=${{ matrix.shard }} SHARDS=2 COVER_OUT=coverage-${{ matrix.shard }}.out
+
+      - name: Upload coverage profile
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-${{ matrix.shard }}
+          path: server/coverage-${{ matrix.shard }}.out
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Save Go build cache
+        if: success()
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/go-build
+          key: ${{ steps.go.outputs.build-cache-key }}
+
+  # Keeps the name of the old single job so an existing required-check rule still matches.
+  test:
+    name: Race Tests & Coverage
+    needs: [changes, test-shard]
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download coverage profiles
+        uses: actions/download-artifact@v8
+        with:
+          pattern: coverage-*
+          path: server
+          merge-multiple: true
 
       - name: Enforce coverage gate
         id: coverage
         uses: vladopajic/go-test-coverage@v2
         with:
           config: .testcoverage.yml
+          profile: server/coverage-1.out,server/coverage-2.out
 
       - name: Coverage summary
         if: always() && steps.coverage.outputs.total-coverage != ''
@@ -181,15 +219,6 @@ jobs:
             echo
             echo "${{ steps.coverage.outputs.total-coverage }}% · floor 70%"
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload coverage report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-reports
-          path: server/coverage.out
-          retention-days: 14
-          if-no-files-found: ignore
 
   # Split from `test` so the benchmarks run beside the race tests, not after them.
   # A failed `make bench` still fails the gate; only the regression alert is advisory.
@@ -459,7 +488,10 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Set up Go
+        id: go
         uses: ./.github/actions/setup-go
+        with:
+          build-cache: e2e-real
 
       - name: Set up web
         uses: ./.github/actions/setup-web
@@ -474,18 +506,25 @@ jobs:
       - name: Embed web bundle
         run: go run gen_web.go
 
-      - name: Install Playwright Chromium and ffmpeg
-        working-directory: web
+      # The browser download and the Go compile do not depend on each other.
+      - name: Install Playwright and build binaries
         run: |
-          yarn playwright install chromium --with-deps
-          sudo apt-get install -y --no-install-recommends ffmpeg
-
-      - name: Build binaries
-        run: make e2e-real-go
+          (cd web && yarn playwright install chromium --with-deps \
+            && sudo apt-get install -y --no-install-recommends ffmpeg) &
+          playwright=$!
+          make e2e-real-go
+          wait "$playwright"
 
       - name: Run suite
         working-directory: web
         run: yarn test:e2e:real
+
+      - name: Save Go build cache
+        if: success()
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/go-build
+          key: ${{ steps.go.outputs.build-cache-key }}
 
       - name: Upload failure artifacts
         if: failure()
@@ -508,7 +547,10 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Go
+        id: go
         uses: ./.github/actions/setup-go
+        with:
+          build-cache: build
 
       - name: Download web bundle
         uses: actions/download-artifact@v8
@@ -538,6 +580,13 @@ jobs:
           UPX_ENABLED: false
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Save Go build cache
+        if: success()
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/go-build
+          key: ${{ steps.go.outputs.build-cache-key }}
+
       - name: Verify binary artifact
         run: test -x dist/TorrServer-linux-amd64
 
@@ -556,7 +605,7 @@ jobs:
   ci-gate:
     name: CI gate
     runs-on: ubuntu-26.04
-    needs: [changes, lint, test, bench, goreleaser-check, web, build]
+    needs: [changes, lint, test-shard, test, bench, goreleaser-check, web, build]
     if: always()
     steps:
       - name: Every required job passed or was skipped

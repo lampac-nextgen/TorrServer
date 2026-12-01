@@ -53,7 +53,8 @@ A test that fails only in CI: download the `web-e2e-mock-artifacts` or `e2e-real
 | --- | --- |
 | `Changes filter` | `dorny/paths-filter`; outputs `go`, `web`, `release`, `real` |
 | `Lint (Go)` | `golangci-lint fmt` (gofmt -s + goimports), `golangci-lint run`; version pinned in the workflow |
-| `Race Tests & Coverage` | `go test -race` and the 70% coverage gate |
+| `Race tests (shard 1/2)`, `(shard 2/2)` | `go test -race` over half of the packages each (`make test SHARD=i SHARDS=2`), one coverage profile per shard |
+| `Race Tests & Coverage` | merges the shard profiles and enforces the 70% coverage gate; keeps the old single-job name |
 | `Benchmarks` | `make bench` and the history comparison; runs beside the race tests. The regression alert is advisory, a failed run is not |
 | `GoReleaser config` | validates both GoReleaser files |
 | `Web checks` | `yarn typecheck`, `yarn lint`, `yarn i18n:check` |
@@ -64,6 +65,8 @@ A test that fails only in CI: download the `web-e2e-mock-artifacts` or `e2e-real
 | `Build (linux amd64)` | downloads `web-dist`, embeds it with `gen_web.go`, runs GoReleaser with `--skip=before`; does not wait for lint or tests |
 | `E2E (real server)` | downloads `web-dist`, builds the Go binaries with `make e2e-real-go`; runs only when the `real` filter matches; `continue-on-error`, not part of the gate |
 | `CI gate` | passes when every job above except `E2E (real server)` succeeded or was skipped. Make this the required check |
+
+Caches: `Build`, `E2E (real server)` and each test shard keep a Go build cache of their own (`actions/cache`, key `gobuild-<name>-<os>-<go>-<go.sum>-<sha>`, newest entry with the same prefix is restored); `web/node_modules` is cached by `yarn.lock`, and `yarn install` runs only on a miss. The `setup-go` module cache stays as before.
 
 `make e2e-real` still builds the web itself (`webgen-clean`); CI skips that half through `make e2e-real-go`.
 
