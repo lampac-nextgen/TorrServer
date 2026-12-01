@@ -215,6 +215,7 @@ func SetBTSets(sets *BTSets) {
 	}
 
 	BTsets = sets
+	log.SyncDebug(sets.EnableDebug)
 	buf, err := json.Marshal(BTsets)
 	if err != nil {
 		log.TLogln("Error marshal btsets", err)

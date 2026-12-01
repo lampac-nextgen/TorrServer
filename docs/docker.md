@@ -29,6 +29,10 @@ docker run --rm -d --name torrserver \
 - `TS_TORR_DIR` – Overrides the directory used for storing torrent files (e.g., `/opt/torr_files`).
 - `TS_TORR_ADDR` – Sets the torrent client address via the `--torrentaddr` flag.
 - `TS_LOG_PATH` – Overrides the log file path (e.g., `/opt/torrserver.log`).
+- `TS_LOG_LEVEL` – Log level via the `--loglevel` flag: `debug`, `info` (default), `warn`, `error` or `none`. When it is not set, turning on the debug setting in the UI raises the level to `debug`.
+- `TS_LOG_FORMAT` – Log format via the `--logformat` flag: `text` (default) or `json`.
+- `TS_LOG_MAX_SIZE` – Size in MiB at which the log files rotate, via the `--logmaxsize` flag (default 50).
+- `TS_LOG_KEEP` – Number of rotated log files kept next to the live one, via the `--logkeep` flag (default 3).
 - `TS_PROXYURL` – Defines a proxy URL for BitTorrent traffic. Supports HTTP, SOCKS4, SOCKS5, and SOCKS5H protocols (e.g., `socks5h://user:password@example.com:2080`).
 - `TS_PROXYMODE` – Determines the proxy usage mode. Acceptable values are:
   - `tracker` – Proxy only HTTP trackers (default).

@@ -41,6 +41,10 @@ type args struct {
 	Path        string   `arg:"-d" help:"database and config dir path"`
 	LogPath     string   `arg:"-l" help:"server log file path"`
 	WebLogPath  string   `arg:"-w" help:"web access log file path"`
+	LogLevel    string   `arg:"--loglevel" help:"log level: debug, info, warn, error or none (default info; the EnableDebug setting raises it to debug when this is not set)"`
+	LogFormat   string   `arg:"--logformat" help:"log format: text or json (default text)"`
+	LogMaxSize  int      `arg:"--logmaxsize" help:"rotate the log files at this size in MiB (default 50)"`
+	LogKeep     int      `arg:"--logkeep" help:"rotated log files to keep next to the live one (default 3)"`
 	RDB         bool     `arg:"-r" help:"start in read-only DB mode"`
 	HttpAuth    bool     `arg:"-a" help:"enable http auth on all requests"`
 	DontKill    bool     `arg:"-k" help:"don't kill server on signal"`
@@ -109,7 +113,12 @@ func run(argv []string) int {
 
 	settings.Path = params.Path
 	settings.HttpAuth = params.HttpAuth
-	log.Init(params.LogPath, params.WebLogPath)
+	logOpts, err := logOptions(params)
+	if err != nil {
+		_, _ = fmt.Fprintln(os.Stdout, "error:", err)
+		return 2
+	}
+	log.InitWith(logOpts)
 
 	log.TLogln("=========== START ===========")
 	log.TLogln("TorrServer", version.Version+",", runtime.Version()+",", "CPU Num:", runtime.NumCPU())
@@ -590,6 +599,31 @@ func (d *DNSChecker) pickServer() string {
 	case <-ctx.Done():
 		return ""
 	}
+}
+
+// logOptions turns the log flags into logger options. The level is pinned only
+// when the user set it, so the EnableDebug setting can still raise it otherwise.
+func logOptions(p args) (log.Options, error) {
+	level, err := log.ParseLevel(p.LogLevel)
+	if err != nil {
+		return log.Options{}, err
+	}
+	format, err := log.ParseFormat(p.LogFormat)
+	if err != nil {
+		return log.Options{}, err
+	}
+	if p.LogMaxSize < 0 || p.LogKeep < 0 {
+		return log.Options{}, fmt.Errorf("--logmaxsize and --logkeep must not be negative")
+	}
+	return log.Options{
+		Path:    p.LogPath,
+		WebPath: p.WebLogPath,
+		Level:   level,
+		Pinned:  strings.TrimSpace(p.LogLevel) != "",
+		Format:  format,
+		MaxSize: int64(p.LogMaxSize) << 20,
+		Keep:    p.LogKeep,
+	}, nil
 }
 
 // execArgs maps the parsed command line to the process-wide settings.

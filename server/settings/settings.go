@@ -121,6 +121,9 @@ func InitSets(readOnly, searchWA bool) error {
 
 	// Load settings
 	loadBTSets()
+	if BTsets != nil {
+		log.SyncDebug(BTsets.EnableDebug)
+	}
 
 	// Update preferences if they changed
 	if BTsets != nil && (BTsets.StoreSettingsInJson != settingsStoragePref || BTsets.StoreViewedInJson != viewedStoragePref) {

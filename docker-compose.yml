@@ -29,6 +29,13 @@ services:
       # Paths — defaults match Dockerfile + docker-entrypoint.sh
       TS_CONF_PATH: ${TS_CONF_PATH:-/opt/ts/config}
       TS_LOG_PATH: ${TS_LOG_PATH:-/opt/ts/log/torrserver.log}
+      # Logging: level debug|info|warn|error|none, format text|json,
+      # rotation size in MiB and number of rotated files to keep.
+      # Empty means the built-in default (info, text, 50, 3).
+      TS_LOG_LEVEL: ${TS_LOG_LEVEL:-}
+      TS_LOG_FORMAT: ${TS_LOG_FORMAT:-}
+      TS_LOG_MAX_SIZE: ${TS_LOG_MAX_SIZE:-}
+      TS_LOG_KEEP: ${TS_LOG_KEEP:-}
       TS_TORR_DIR: ${TS_TORR_DIR:-/opt/ts/torrents}
       TS_PORT: ${TS_PORT:-8090}
 

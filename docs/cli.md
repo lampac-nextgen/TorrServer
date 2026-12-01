@@ -13,6 +13,10 @@
 - `--path PATH`, `-d PATH` - database and config dir path
 - `--logpath LOGPATH`, `-l LOGPATH` - server log file path
 - `--weblogpath WEBLOGPATH`, `-w WEBLOGPATH` - web access log file path
+- `--loglevel LEVEL` - log level: `debug`, `info`, `warn`, `error` or `none` (default `info`). When it is not set, the debug setting in the UI raises the level to `debug`. When it is set, the setting does not change it.
+- `--logformat FORMAT` - log format: `text` (default) or `json`
+- `--logmaxsize MIB` - rotate the log files at this size in MiB (default 50). The log is moved to `<file>.1`, `<file>.2`, … instead of being deleted
+- `--logkeep N` - rotated log files to keep next to the live one (default 3)
 - `--rdb`, `-r` - start in read-only DB mode
 - `--httpauth`, `-a` - enable HTTP Auth on all requests
 - `--dontkill`, `-k` - don't kill server on signal
@@ -36,5 +40,5 @@
 Example:
 
 ```bash
-TorrServer-darwin-arm64 [--port PORT] [--ip IP ...] [--path PATH] [--logpath LOGPATH] [--weblogpath WEBLOGPATH] [--rdb] [--httpauth] [--dontkill] [--ui] [--torrentsdir TORRENTSDIR] [--torrentaddr TORRENTADDR] [--pubipv4 PUBIPV4] [--pubipv6 PUBIPV6] [--searchwa] [--maxsize MAXSIZE] [--tgtoken TGTOKEN] [--fusepath FUSEPATH] [--webdav] [--ssl] [--sslport PORT] [--sslcert PATH] [--sslkey PATH] [--force-https] [--http-media] [--https-only]
+TorrServer-darwin-arm64 [--port PORT] [--ip IP ...] [--path PATH] [--logpath LOGPATH] [--weblogpath WEBLOGPATH] [--loglevel LEVEL] [--logformat FORMAT] [--logmaxsize MIB] [--logkeep N] [--rdb] [--httpauth] [--dontkill] [--ui] [--torrentsdir TORRENTSDIR] [--torrentaddr TORRENTADDR] [--pubipv4 PUBIPV4] [--pubipv6 PUBIPV6] [--searchwa] [--maxsize MAXSIZE] [--tgtoken TGTOKEN] [--fusepath FUSEPATH] [--webdav] [--ssl] [--sslport PORT] [--sslcert PATH] [--sslkey PATH] [--force-https] [--http-media] [--https-only]
 ```
