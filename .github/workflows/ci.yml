@@ -68,6 +68,8 @@ jobs:
               - '.github/workflows/ci.yml'
             web:
               - 'web/**'
+              # The mocked e2e serves the embedded copy (web/e2e/fixtures/static-server.ts).
+              - 'server/web/pages/**'
               - 'gen_web.go'
               - '.github/actions/**'
               - '.github/workflows/ci.yml'
@@ -82,6 +84,10 @@ jobs:
               - 'web/e2e/**'
               - 'web/playwright.config.ts'
               - 'web/package.json'
+              - 'web/yarn.lock'
+              - 'web/vite.config.ts'
+              - 'gen_web.go'
+              - 'server/cmd/**'
               - 'server/web/**'
               - 'server/torr/**'
               - 'server/settings/**'
@@ -100,8 +106,10 @@ jobs:
           if [ "$EVENT" = push ]; then
             GO=true WEB=true RELEASE=true
           fi
+          # `any` starts web-build and build. A release-only change (packaging/, GoReleaser files)
+          # still needs the build: the `binary` build runs packaging/appimage/build.sh as a post hook.
           ANY=false
-          if [ "$GO" = true ] || [ "$WEB" = true ]; then ANY=true; fi
+          if [ "$GO" = true ] || [ "$WEB" = true ] || [ "$RELEASE" = true ]; then ANY=true; fi
           {
             echo "go=$GO"
             echo "web=$WEB"

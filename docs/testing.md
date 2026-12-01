@@ -51,7 +51,7 @@ A test that fails only in CI: download the `web-e2e-mock-artifacts` or `e2e-real
 
 | Job | What it does |
 | --- | --- |
-| `Changes filter` | `dorny/paths-filter`; outputs `go`, `web`, `release`, `real` |
+| `Changes filter` | `dorny/paths-filter`; outputs `go`, `web`, `release`, `real`. `web` also matches `server/web/pages/**` (the mocked e2e serves the embedded copy). `Web build` and `Build` run when `go`, `web` or `release` matched (`packaging/` feeds the AppImage hook) |
 | `Lint (Go)` | `golangci-lint fmt` (gofmt -s + goimports), `golangci-lint run`; version pinned in the workflow |
 | `Race Tests & Coverage` | `go test -race` over every package and the 70% coverage gate; one job. A two-shard split was tried: with warm caches the shards took 100 s and 82 s and the merge job added about 18 s, so it was dropped for the simpler single job |
 | `Benchmarks` | `make bench` and the history comparison; runs beside the race tests. The regression alert is advisory, a failed run is not |
