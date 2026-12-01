@@ -119,7 +119,7 @@ export default function LogsDialog({ open, onClose }: LogsDialogProps) {
             }
       }
     >
-      <Modal.Header className='flex shrink-0 items-center gap-2'>
+      <Modal.Header className='flex shrink-0 flex-row items-center gap-2'>
         <Modal.Heading className='min-w-0 flex-1 truncate'>{t('Logs')}</Modal.Heading>
         <Button
           isIconOnly
