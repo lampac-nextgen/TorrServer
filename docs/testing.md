@@ -68,6 +68,8 @@ A test that fails only in CI: download the `web-e2e-mock-artifacts` or `e2e-real
 
 Caches: `Build`, `E2E (real server)` and each test shard keep a Go build cache of their own (`actions/cache`, key `gobuild-<name>-<os>-<go>-<go.sum>-<sha>`, newest entry with the same prefix is restored); `web/node_modules` is cached by `yarn.lock`, and `yarn install` runs only on a miss. The `setup-go` module cache stays as before.
 
+Shared steps live in `.github/actions/`: `setup-go` (pinned toolchain, optional per-job build cache that saves itself on success), `setup-web` (Node and `node_modules`) and `embed-web` (download `web-dist`, run `gen_web.go`). Every job has a `timeout-minutes`.
+
 `make e2e-real` still builds the web itself (`webgen-clean`); CI skips that half through `make e2e-real-go`.
 
 Benchmark swings past 200% are commented on the PR and do not fail CI: `-benchtime=200ms` on a shared runner moves that much.

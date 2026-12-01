@@ -36,6 +36,7 @@ jobs:
   changes:
     name: Changes filter
     runs-on: ubuntu-26.04
+    timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
@@ -113,6 +114,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: server
@@ -163,7 +165,6 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Set up Go
-        id: go
         uses: ./.github/actions/setup-go
         with:
           build-cache: test-${{ matrix.shard }}
@@ -180,19 +181,13 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-      - name: Save Go build cache
-        if: success()
-        uses: actions/cache/save@v6
-        with:
-          path: ~/.cache/go-build
-          key: ${{ steps.go.outputs.build-cache-key }}
-
   # Keeps the name of the old single job so an existing required-check rule still matches.
   test:
     name: Race Tests & Coverage
     needs: [changes, test-shard]
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -318,6 +313,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.release == 'true'
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -341,6 +337,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
@@ -365,6 +362,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
@@ -397,6 +395,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
@@ -435,6 +434,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.any == 'true'
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     env:
       VITE_TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
       # Release-like embed build (no localhost API baked in).
@@ -465,6 +465,7 @@ jobs:
   web:
     name: Web (typecheck lint test build)
     runs-on: ubuntu-26.04
+    timeout-minutes: 5
     needs: [changes, web-check, web-unit, web-e2e, web-build]
     if: always()
     steps:
@@ -488,7 +489,6 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Set up Go
-        id: go
         uses: ./.github/actions/setup-go
         with:
           build-cache: e2e-real
@@ -496,15 +496,8 @@ jobs:
       - name: Set up web
         uses: ./.github/actions/setup-web
 
-      - name: Download web bundle
-        uses: actions/download-artifact@v8
-        with:
-          name: web-dist
-          path: web/build
-
-      # web/build exists, so gen_web.go only copies it into server/web/pages/template/pages.
       - name: Embed web bundle
-        run: go run gen_web.go
+        uses: ./.github/actions/embed-web
 
       # The browser download and the Go compile do not depend on each other.
       - name: Install Playwright and build binaries
@@ -518,13 +511,6 @@ jobs:
       - name: Run suite
         working-directory: web
         run: yarn test:e2e:real
-
-      - name: Save Go build cache
-        if: success()
-        uses: actions/cache/save@v6
-        with:
-          path: ~/.cache/go-build
-          key: ${{ steps.go.outputs.build-cache-key }}
 
       - name: Upload failure artifacts
         if: failure()
@@ -540,6 +526,7 @@ jobs:
     needs: [changes, web-build]
     if: needs.changes.outputs.any == 'true'
     runs-on: ubuntu-22.04
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -547,20 +534,12 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Go
-        id: go
         uses: ./.github/actions/setup-go
         with:
           build-cache: build
 
-      - name: Download web bundle
-        uses: actions/download-artifact@v8
-        with:
-          name: web-dist
-          path: web/build
-
-      # web/build exists, so gen_web.go only copies it into server/web/pages/template/pages.
       - name: Embed web bundle
-        run: go run gen_web.go
+        uses: ./.github/actions/embed-web
 
       - name: Install Go toolchain wrapper (GoReleaser tool)
         run: |
@@ -580,13 +559,6 @@ jobs:
           UPX_ENABLED: false
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Save Go build cache
-        if: success()
-        uses: actions/cache/save@v6
-        with:
-          path: ~/.cache/go-build
-          key: ${{ steps.go.outputs.build-cache-key }}
-
       - name: Verify binary artifact
         run: test -x dist/TorrServer-linux-amd64
 
@@ -605,6 +577,7 @@ jobs:
   ci-gate:
     name: CI gate
     runs-on: ubuntu-26.04
+    timeout-minutes: 5
     needs: [changes, lint, test-shard, test, bench, goreleaser-check, web, build]
     if: always()
     steps:

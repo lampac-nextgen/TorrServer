@@ -1,19 +1,14 @@
 name: Set up Go (pinned)
-description: Load .github/versions.env into the job env, install that Go with the module cache, and optionally restore a per-job build cache.
+description: Load .github/versions.env into the job env, install that Go with the module cache, and optionally keep a per-job build cache.
 
 inputs:
   build-cache:
     description: >-
       Name of a per-job Go build cache (for example test-1). Empty keeps only the setup-go cache,
-      which is saved once per go.sum and never refreshed. When set, restore the newest cache with
-      this name and expose its key so the job can save it again with actions/cache/save.
+      which is saved once per go.sum and never refreshed. When set, the newest cache with this
+      name is restored now and saved again when the job succeeds (the post step of actions/cache).
     required: false
     default: ""
-
-outputs:
-  build-cache-key:
-    description: Primary key to pass to actions/cache/save. Empty when build-cache is not set.
-    value: ${{ steps.key.outputs.key }}
 
 runs:
   using: composite
@@ -29,25 +24,15 @@ runs:
         go-version: ${{ env.GO_VERSION }}
         cache-dependency-path: server/go.sum
 
-    - name: Compute build cache key
-      id: key
-      if: inputs.build-cache != ''
-      shell: bash
-      working-directory: ${{ github.workspace }}
-      env:
-        NAME: ${{ inputs.build-cache }}
-        PREFIX: gobuild-${{ inputs.build-cache }}-${{ runner.os }}-${{ env.GO_VERSION }}-${{ hashFiles('server/go.sum') }}
-      run: echo "key=${PREFIX}-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
-
     # The key carries the commit, so every run saves a new entry and a later run restores the
     # newest one with the same prefix (same go.sum and Go version). Go trims entries it has
-    # not used for days, so the cache does not grow without bound.
-    - name: Restore Go build cache
+    # not used for days, so the cache does not grow without bound. A failed job saves nothing.
+    - name: Go build cache
       if: inputs.build-cache != ''
-      uses: actions/cache/restore@v6
+      uses: actions/cache@v6
       with:
         path: ~/.cache/go-build
-        key: ${{ steps.key.outputs.key }}
+        key: gobuild-${{ inputs.build-cache }}-${{ runner.os }}-${{ env.GO_VERSION }}-${{ hashFiles('server/go.sum') }}-${{ github.sha }}
         restore-keys: |
           gobuild-${{ inputs.build-cache }}-${{ runner.os }}-${{ env.GO_VERSION }}-${{ hashFiles('server/go.sum') }}-
           gobuild-${{ inputs.build-cache }}-${{ runner.os }}-${{ env.GO_VERSION }}-
