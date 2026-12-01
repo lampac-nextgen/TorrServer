@@ -133,9 +133,13 @@ func TestWAFConfigFollowsSettingsBackend(t *testing.T) {
 func TestWAFConfigMigratesFromJSONToBBolt(t *testing.T) {
 	t.Setenv("TS_SETTINGS_STORAGE", "bbolt")
 	dir := t.TempDir()
-	oldPath := Path
+	oldPath, oldSets, oldRO, oldWA := Path, BTsets, ReadOnly, SearchWA
 	Path = dir
-	t.Cleanup(func() { CloseDB(); Path = oldPath })
+	ReadOnly = false
+	t.Cleanup(func() {
+		CloseDB()
+		Path, BTsets, ReadOnly, SearchWA = oldPath, oldSets, oldRO, oldWA
+	})
 	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"waf":{"version":1,"whitelist":["1.2.3.4"],"blacklist":[],"referers":[]}}`), 0o666); err != nil {
 		t.Fatal(err)
 	}

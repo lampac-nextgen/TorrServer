@@ -201,9 +201,10 @@ func envStorage(name, def string) string {
 	switch env := os.Getenv(name); env {
 	case "":
 		return def
-	case StorageYAML, StorageJSON:
+	case StorageYAML, StorageJSON, StorageBBolt:
 		return env
 	}
+	log.Warn("unknown storage name, using bbolt", log.AttrSub, "settings", "env", name, "value", os.Getenv(name))
 	return StorageBBolt
 }
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strconv"
 
 	"github.com/goccy/go-yaml"
 )
@@ -47,9 +48,7 @@ func plainNumbers(v any) any {
 }
 
 func parseUint(s string) (uint64, error) {
-	var u uint64
-	err := json.Unmarshal([]byte(s), &u)
-	return u, err
+	return strconv.ParseUint(s, 10, 64)
 }
 
 // quoted is a string written as a double-quoted scalar (JSON strings are valid ones).
