@@ -159,6 +159,13 @@ func GetTorrent(hashHex string) *Torrent {
 		if !ok {
 			return tor
 		}
+		// A reload that finished between the lookup above and the claim has already
+		// registered the torrent: hand out that one instead of loading it again.
+		if live := bts.GetTorrent(hash); live != nil {
+			release()
+			live.AddExpiredTime(timeout)
+			return live
+		}
 		reloads.Add(1)
 		go func() {
 			defer reloads.Done()
