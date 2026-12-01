@@ -171,3 +171,27 @@ func TestDownloadLogs(t *testing.T) {
 		t.Errorf("missing file: %d", w.Code)
 	}
 }
+
+func TestSetLogLevelRecordsTheChange(t *testing.T) {
+	r := logsEngine(t)
+	t.Cleanup(func() { sets.ReadOnly = false })
+	sets.ReadOnly = false
+	log.SetLevel(log.LevelInfo)
+
+	doLogs(r, http.MethodPost, "/logs/level", `{"level":"debug"}`)
+	es := log.Search(log.Query{MinLevel: log.LevelDebug, Contains: "Log level changed"})
+	if len(es) == 0 {
+		t.Fatal("no record for the level change")
+	}
+	last := es[len(es)-1]
+	if last.Level != log.LevelWarn || !strings.Contains(last.Line, "from=info") || !strings.Contains(last.Line, "to=debug") {
+		t.Errorf("debug switch should warn with from/to: %+v", last)
+	}
+
+	doLogs(r, http.MethodPost, "/logs/level", `{"level":"info"}`)
+	es = log.Search(log.Query{MinLevel: log.LevelDebug, Contains: "Log level changed"})
+	last = es[len(es)-1]
+	if last.Level != log.LevelInfo || !strings.Contains(last.Line, "from=debug") {
+		t.Errorf("back to info: %+v", last)
+	}
+}

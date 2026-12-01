@@ -235,6 +235,7 @@ func RemTorrent(hashHex string) {
 	closedChan := torr.closed
 
 	// Clear from memory
+	log.Info("Torrent removed by request", log.AttrSub, "torr", "hash", hashHex)
 	if bts.RemoveTorrent(hash) {
 		// Waiting for confirmation from the library via the closed channel
 		select {
@@ -305,6 +306,7 @@ func DropTorrent(hashHex string) {
 	if !ok {
 		return
 	}
+	log.Info("Torrent dropped by request", log.AttrSub, "torr", "hash", hashHex)
 	bts.RemoveTorrent(hash)
 }
 

@@ -110,9 +110,14 @@ func setLogLevel(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "level must be debug, info, warn, error or none"})
 		return
 	}
+	from := logLevelName()
 	log.SetLevel(lv)
 	log.PinLevel()
-	log.Info("Log level changed", log.AttrSub, "api", "level", logLevelName())
+	if lv <= log.LevelDebug {
+		log.Warn("Log level changed (debug is verbose)", log.AttrSub, "api", "from", from, "to", logLevelName())
+	} else {
+		log.Info("Log level changed", log.AttrSub, "api", "from", from, "to", logLevelName())
+	}
 	c.JSON(http.StatusOK, logLevelReq{Level: logLevelName()})
 }
 

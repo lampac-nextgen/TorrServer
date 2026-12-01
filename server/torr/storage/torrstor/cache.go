@@ -45,6 +45,8 @@ type Cache struct {
 	muReaders sync.Mutex
 
 	isClosed atomic.Bool
+	// createdAt is set by Init; Close reports how long the cache lived.
+	createdAt time.Time
 	// stopWatch wakes priorityWatchdog. A 5s sleep survived Close and kept one
 	// goroutine per dropped torrent.
 	stopWatch chan struct{}
@@ -76,6 +78,7 @@ func (c *Cache) Init(info *metainfo.Info, hash metainfo.Hash) {
 	c.pieceCount = info.NumPieces()
 	c.totalLength = info.TotalLength()
 	c.hash = hash
+	c.createdAt = time.Now()
 
 	if settings.BTsets.UseDisk {
 		name := filepath.Join(settings.BTsets.TorrentsSavePath, hash.HexString())
@@ -206,9 +209,9 @@ func (c *Cache) Close() error {
 	}
 	c.stopWatchdog()
 	if tor := c.torrentPtr(); tor != nil {
-		log.Info("Close cache", log.AttrSub, "cache", "name", tor.Name(), "hash", c.hash)
+		log.Info("Close cache", log.AttrSub, "cache", "name", tor.Name(), "hash", c.hash, "age", c.age(), "filled", c.filled.Load())
 	} else {
-		log.Info("Close cache", log.AttrSub, "cache", "hash", c.hash)
+		log.Info("Close cache", log.AttrSub, "cache", "hash", c.hash, "age", c.age(), "filled", c.filled.Load())
 	}
 
 	c.storage.removeCache(c.hash)
@@ -745,4 +748,12 @@ func (c *Cache) IsClosed() bool {
 		return true
 	}
 	return c.isClosed.Load()
+}
+
+// age is how long the cache has lived, in whole seconds; 0 before Init.
+func (c *Cache) age() time.Duration {
+	if c.createdAt.IsZero() {
+		return 0
+	}
+	return time.Since(c.createdAt).Truncate(time.Second)
 }
