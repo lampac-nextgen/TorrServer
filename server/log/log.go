@@ -12,6 +12,7 @@ import (
 	"io"
 	"log"
 	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -413,12 +414,17 @@ func WebLogger() gin.HandlerFunc {
 		c.Next()
 
 		statusCode := c.Writer.Status()
-		clientIP := PeerIP(c)
+		clientIP := accessClient(c)
 		method := c.Request.Method
 		path := c.Request.URL.Path
 		raw := c.Request.URL.RawQuery
 		if raw != "" {
-			path = path + "?" + raw
+			// The link of /stream and /play is in the query, and a magnet there carries
+			// tracker passkeys; it is percent-encoded, so decode before redacting.
+			if dec, err := url.QueryUnescape(raw); err == nil {
+				raw = dec
+			}
+			path = path + "?" + Redact(Cut(raw, bodyMaxLogged))
 		}
 
 		logStr := fmt.Sprintf("%3d | %12s | %-7s %#v %v",

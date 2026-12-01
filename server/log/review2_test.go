@@ -26,22 +26,29 @@ func TestWebLoggerHidesSecrets(t *testing.T) {
 	r := gin.New()
 	r.Use(WebLogger())
 	r.POST("/settings", func(c *gin.Context) { c.Status(200) })
+	r.GET("/stream", func(c *gin.Context) { c.Status(200) })
 	r.POST("/torrents", func(c *gin.Context) { c.Status(200) })
 
 	req := httptest.NewRequest(http.MethodPost, "/settings", strings.NewReader(`{"APIKey":"TOPSECRET"}`))
 	req.Header.Set("X-Forwarded-For", "9.9.9.9")
-	req.RemoteAddr = "10.1.2.3:5555"
+	req.RemoteAddr = "198.51.100.9:5555"
 	r.ServeHTTP(httptest.NewRecorder(), req)
 	req = httptest.NewRequest(http.MethodPost, "/torrents", strings.NewReader(`{"link":"https://t.example/dl/PASSKEY/x?k=1"}`))
 	r.ServeHTTP(httptest.NewRecorder(), req)
 
+	req = httptest.NewRequest(http.MethodGet, "/stream?index=1&link=magnet%3A%3Fxt%3Durn%3Abtih%3Aab%26tr%3Dhttp%253A%252F%252Ft.example%252Fann%253Fpasskey%253DQUERYKEY", nil)
+	r.ServeHTTP(httptest.NewRecorder(), req)
+
 	out := buf.String()
-	for _, leak := range []string{"TOPSECRET", "PASSKEY", "k=1", "9.9.9.9"} {
+	if !strings.Contains(out, "urn:btih:ab") {
+		t.Errorf("hash dropped from the query: %s", out)
+	}
+	for _, leak := range []string{"TOPSECRET", "PASSKEY", "k=1", "9.9.9.9", "QUERYKEY"} {
 		if strings.Contains(out, leak) {
 			t.Errorf("access log leaks %q: %s", leak, out)
 		}
 	}
-	if !strings.Contains(out, "10.1.2.3") {
+	if !strings.Contains(out, "198.51.100.9") {
 		t.Errorf("socket address missing: %s", out)
 	}
 }
@@ -137,5 +144,22 @@ func TestInitWithKeepsLoggingAcrossReinit(t *testing.T) {
 	}
 	if d, _ := os.ReadFile(b); !strings.Contains(string(d), "second") {
 		t.Errorf("b.log: %q", d)
+	}
+}
+
+func TestAccessClientForwardedOnlyFromLocalPeer(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	mk := func(remote string) *gin.Context {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
+		c.Request.RemoteAddr = remote
+		c.Request.Header.Set("X-Forwarded-For", "203.0.113.7")
+		return c
+	}
+	if got := accessClient(mk("127.0.0.1:1")); got != "127.0.0.1 (xff 203.0.113.7)" {
+		t.Errorf("local proxy: %q", got)
+	}
+	if got := accessClient(mk("198.51.100.1:1")); got != "198.51.100.1" {
+		t.Errorf("public peer must not be able to set the client: %q", got)
 	}
 }

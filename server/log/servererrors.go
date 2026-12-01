@@ -67,3 +67,19 @@ func PeerIP(c *gin.Context) string {
 
 // MarkFailureLogged tells ServerErrors that the failure of this request is in the log.
 func MarkFailureLogged(c *gin.Context) { c.Set(ctxLoggedKey, true) }
+
+// accessClient is the client column of the access log: the socket address, plus the
+// X-Forwarded-For value when the peer is a local or private address (a reverse proxy
+// on the same host or network). From any other peer the header is client-chosen and ignored.
+func accessClient(c *gin.Context) string {
+	peer := PeerIP(c)
+	ip := net.ParseIP(peer)
+	if ip == nil || (!ip.IsLoopback() && !ip.IsPrivate()) {
+		return peer
+	}
+	fwd := strings.Join(strings.Fields(c.GetHeader("X-Forwarded-For")), "")
+	if fwd == "" {
+		return peer
+	}
+	return peer + " (xff " + Cut(fwd, 64) + ")"
+}
