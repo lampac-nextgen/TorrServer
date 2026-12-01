@@ -34,6 +34,13 @@ func withConfigFile(argv []string, first args) (args, error) {
 	if err := yaml.UnmarshalWithOptions(data, &merged, yaml.Strict()); err != nil {
 		return first, fmt.Errorf("config file %s: %w", file, err)
 	}
+	// Relative paths in the file are relative to the data dir, not to wherever the
+	// process was started (a service often starts in / or a read-only directory).
+	for _, f := range []*string{&merged.LogPath, &merged.WebLogPath, &merged.TorrentsDir, &merged.SslCert, &merged.SslKey, &merged.FusePath} {
+		if *f != "" && !filepath.IsAbs(*f) {
+			*f = filepath.Join(first.Path, *f)
+		}
+	}
 	// The flags parse over the values from the file, as their defaults.
 	p, err := arg.NewParser(arg.Config{}, &merged)
 	if err != nil {
@@ -48,4 +55,46 @@ func withConfigFile(argv []string, first args) (args, error) {
 		merged.IPs = first.IPs // go-arg appends to a list that already has values
 	}
 	return merged, nil
+}
+
+// dumpConfig renders the options that are set (not the zero values) as a config.yaml.
+func dumpConfig(a args) (string, error) {
+	all, err := yaml.Marshal(a)
+	if err != nil {
+		return "", err
+	}
+	var items yaml.MapSlice
+	if err := yaml.Unmarshal(all, &items); err != nil {
+		return "", err
+	}
+	set := items[:0]
+	for _, it := range items {
+		switch v := it.Value.(type) {
+		case string:
+			if v == "" {
+				continue
+			}
+		case bool:
+			if !v {
+				continue
+			}
+		case uint64:
+			if v == 0 {
+				continue
+			}
+		case int64:
+			if v == 0 {
+				continue
+			}
+		case []any:
+			if len(v) == 0 {
+				continue
+			}
+		case nil:
+			continue
+		}
+		set = append(set, it)
+	}
+	out, err := yaml.Marshal(set)
+	return string(out), err
 }

@@ -39,6 +39,7 @@ type args struct {
 	SslCert     string   `help:"path to ssl cert file. If not set, will be taken from db(if stored previously) or default self-signed certificate/key will be generated. Accepted if --ssl enabled."`
 	SslKey      string   `help:"path to ssl key file. If not set, will be taken from db(if stored previously) or default self-signed certificate/key will be generated. Accepted if --ssl enabled."`
 	Config      string   `arg:"--config" help:"YAML file with the options below (default <path>/config.yaml if it exists); flags override it" yaml:"-"`
+	DumpConfig  bool     `arg:"--dump-config" help:"print the options in effect (flags over config.yaml) as YAML and exit" yaml:"-"`
 	Path        string   `arg:"-d" help:"database and config dir path" yaml:"-"`
 	LogPath     string   `arg:"-l" help:"server log file path"`
 	WebLogPath  string   `arg:"-w" help:"web access log file path"`
@@ -111,6 +112,16 @@ func run(argv []string) int {
 	if params, err = withConfigFile(argv, params); err != nil {
 		_, _ = fmt.Fprintln(os.Stdout, "error:", err)
 		return 2
+	}
+
+	if params.DumpConfig {
+		out, err := dumpConfig(params)
+		if err != nil {
+			_, _ = fmt.Fprintln(os.Stdout, "error:", err)
+			return 2
+		}
+		_, _ = fmt.Fprint(os.Stdout, out)
+		return 0
 	}
 
 	if params.Port == "" {

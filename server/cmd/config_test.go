@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/alexflint/go-arg"
@@ -88,5 +89,50 @@ func TestRunReadsConfigFile(t *testing.T) {
 	}
 	if code := run([]string{"-d", dir, "--config", filepath.Join(dir, "nope.yaml")}); code != 2 {
 		t.Fatalf("code = %d, want 2", code)
+	}
+}
+
+func TestDumpConfigRoundTrips(t *testing.T) {
+	in := "port: \"7777\"\nssl: true\nip: [127.0.0.1]\nlogmaxsize: 10\nsearchwa: true\n"
+	a, err := parseWithFile(t, in, "--loglevel", "debug")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := dumpConfig(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"port: \"7777\"", "ssl: true", "loglevel: debug", "logmaxsize: 10", "searchwa: true", "127.0.0.1"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("%q missing in:\n%s", want, out)
+		}
+	}
+	for _, not := range []string{"rdb", "path", "dump-config", "config:"} {
+		if strings.Contains(out, not) {
+			t.Errorf("%q must not be dumped:\n%s", not, out)
+		}
+	}
+	// the dump is itself a valid config
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(out), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var first args
+	argv := []string{"-d", dir}
+	p, _ := arg.NewParser(arg.Config{}, &first)
+	_ = p.Parse(argv)
+	b, err := withConfigFile(argv, first)
+	if err != nil || b.Port != "7777" || b.LogLevel != "debug" || b.LogMaxSize != 10 {
+		t.Fatalf("reparse: %+v err=%v", b, err)
+	}
+}
+
+func TestConfigFileRelativePathsFollowDataDir(t *testing.T) {
+	a, err := parseWithFile(t, "logpath: ts.log\ntorrentsdir: torrents\nsslcert: /abs/c.pem\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.LogPath != filepath.Join(a.Path, "ts.log") || a.TorrentsDir != filepath.Join(a.Path, "torrents") || a.SslCert != "/abs/c.pem" {
+		t.Fatalf("paths: %q %q %q", a.LogPath, a.TorrentsDir, a.SslCert)
 	}
 }
