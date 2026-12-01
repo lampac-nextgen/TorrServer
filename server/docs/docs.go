@@ -702,7 +702,7 @@ const docTemplate = `{
                         "BasicAuth": []
                     }
                 ],
-                "description": "Returns the log file when one is configured (-l), otherwise the in-memory buffer as text.",
+                "description": "Returns the log file when one is configured (-l), otherwise the in-memory buffer in the configured format (text or json lines).",
                 "produces": [
                     "text/plain"
                 ],
