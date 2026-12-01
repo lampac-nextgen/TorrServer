@@ -20,7 +20,7 @@ func withConfigFile(argv []string, first args) (args, error) {
 	file := first.Config
 	explicit := file != ""
 	if !explicit {
-		file = filepath.Join(first.Path, "config.yaml")
+		file = filepath.Join(first.Path, "torrserver.yaml")
 	}
 	data, err := os.ReadFile(file)
 	if errors.Is(err, fs.ErrNotExist) && !explicit {
@@ -57,7 +57,7 @@ func withConfigFile(argv []string, first args) (args, error) {
 	return merged, nil
 }
 
-// dumpConfig renders the options that are set (not the zero values) as a config.yaml.
+// dumpConfig renders the options that are set (not the zero values) as a torrserver.yaml.
 func dumpConfig(a args) (string, error) {
 	all, err := yaml.Marshal(a)
 	if err != nil {

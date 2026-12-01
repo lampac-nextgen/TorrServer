@@ -2,7 +2,7 @@
 # New installs get this file as <path>/settings.yaml; an existing settings.json or config.db
 # is used until you pick YAML in Settings -> Storage.
 # The server rewrites the file when settings change, so comments are lost: keep
-# hand-written options in config.yaml. Stop the server before editing this one.
+# hand-written options in torrserver.yaml. Stop the server before editing this one.
 # Sizes are bytes, rates are KB/s (0 is unlimited), timeouts are seconds.
 BitTorr:
   # Cache

@@ -14,7 +14,7 @@ func parseWithFile(t *testing.T, yamlText string, argv ...string) (args, error) 
 	t.Helper()
 	dir := t.TempDir()
 	if yamlText != "" {
-		if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(yamlText), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "torrserver.yaml"), []byte(yamlText), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -80,7 +80,7 @@ func TestConfigFileRejectsUnknownKeyAndMissingExplicit(t *testing.T) {
 
 func TestRunReadsConfigFile(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte("https-only: true\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "torrserver.yaml"), []byte("https-only: true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	// https-only without ssl is refused: only the file asked for it
@@ -114,7 +114,7 @@ func TestDumpConfigRoundTrips(t *testing.T) {
 	}
 	// the dump is itself a valid config
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(out), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "torrserver.yaml"), []byte(out), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var first args
@@ -151,5 +151,16 @@ func TestDumpConfigLeavesOutSecrets(t *testing.T) {
 	}
 	if !strings.Contains(out, "# tgtoken is set but not dumped") || !strings.Contains(out, "port") {
 		t.Fatalf("dump:\n%s", out)
+	}
+}
+
+// Another program's config.yaml next to the data is not ours to read.
+func TestForeignConfigYamlIsIgnored(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte("server:\n  host: x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code := run([]string{"-k", "-d", dir, "--https-only"}); code != 1 { // 1: refused by the flag check, not a config error (2)
+		t.Fatalf("code = %d", code)
 	}
 }

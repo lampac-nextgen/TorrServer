@@ -38,8 +38,8 @@ type args struct {
 	SslPort     string   `help:"web server ssl port, If not set, will be set to default 8091 or taken from db(if stored previously). Accepted if --ssl enabled."`
 	SslCert     string   `help:"path to ssl cert file. If not set, will be taken from db(if stored previously) or default self-signed certificate/key will be generated. Accepted if --ssl enabled."`
 	SslKey      string   `help:"path to ssl key file. If not set, will be taken from db(if stored previously) or default self-signed certificate/key will be generated. Accepted if --ssl enabled."`
-	Config      string   `arg:"--config" help:"YAML file with the options below (default <path>/config.yaml if it exists); flags override it" yaml:"-"`
-	DumpConfig  bool     `arg:"--dump-config" help:"print the options in effect (flags over config.yaml) as YAML and exit" yaml:"-"`
+	Config      string   `arg:"--config" help:"YAML file with the options below (default <path>/torrserver.yaml if it exists); flags override it" yaml:"-"`
+	DumpConfig  bool     `arg:"--dump-config" help:"print the options in effect (flags over torrserver.yaml) as YAML and exit" yaml:"-"`
 	Path        string   `arg:"-d" help:"database and config dir path" yaml:"-"`
 	LogPath     string   `arg:"-l" help:"server log file path"`
 	WebLogPath  string   `arg:"-w" help:"web access log file path"`

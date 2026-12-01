@@ -1,4 +1,4 @@
-# TorrServer startup options: copy to <path>/config.yaml (or pass --config FILE).
+# TorrServer startup options: copy to <path>/torrserver.yaml (or pass --config FILE).
 # Every key is a command-line flag without the dashes; flags override this file.
 # The values below are the defaults, so this file changes nothing as it is.
 # `torrserver ... --dump-config` prints the options you gave as a ready file.

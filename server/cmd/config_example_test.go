@@ -10,12 +10,12 @@ import (
 
 // The shipped example must stay a valid config (unknown keys are errors).
 func TestConfigExampleIsValid(t *testing.T) {
-	data, err := os.ReadFile("../../docs/examples/config.example.yaml")
+	data, err := os.ReadFile("../../docs/examples/torrserver.example.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), data, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "torrserver.yaml"), data, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	argv := []string{"-d", dir}
