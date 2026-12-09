@@ -53,59 +53,69 @@ func TestSetBTSetsNilAndReadOnlyAreNoops(t *testing.T) {
 }
 
 func TestDetermineStoragePreferences(t *testing.T) {
-	bbolt, js := newMemDB(), newMemDB()
+	bbolt, js, ym := newMemDB(), newMemDB(), newMemDB()
 
 	t.Run("defaults", func(t *testing.T) {
 		t.Setenv("TS_SETTINGS_STORAGE", "")
 		t.Setenv("TS_VIEWED_STORAGE", "")
-		s, v := determineStoragePreferences(bbolt, js)
-		if !s || v {
-			t.Fatalf("settings json=%v viewed json=%v, want true/false", s, v)
+		s, v := determineStoragePreferences(bbolt, js, ym)
+		if s != StorageYAML || v != StorageBBolt {
+			t.Fatalf("settings=%s viewed=%s, want yaml/bbolt", s, v)
 		}
 	})
 	t.Run("env applies when no row exists", func(t *testing.T) {
 		t.Setenv("TS_SETTINGS_STORAGE", "bbolt")
 		t.Setenv("TS_VIEWED_STORAGE", "json")
-		s, v := determineStoragePreferences(bbolt, js)
-		if s || !v {
-			t.Fatalf("settings json=%v viewed json=%v, want false/true", s, v)
+		s, v := determineStoragePreferences(bbolt, js, ym)
+		if s != StorageBBolt || v != StorageJSON {
+			t.Fatalf("settings=%s viewed=%s, want bbolt/json", s, v)
 		}
 	})
 	t.Run("stored row wins over env", func(t *testing.T) {
 		t.Setenv("TS_SETTINGS_STORAGE", "bbolt")
 		buf, _ := json.Marshal(&BTSets{StoreSettingsInJson: true, StoreViewedInJson: true})
 		js.Set("Settings", "BitTorr", buf)
-		s, v := determineStoragePreferences(bbolt, js)
-		if !s || !v {
-			t.Fatalf("settings json=%v viewed json=%v, want true/true", s, v)
+		s, v := determineStoragePreferences(bbolt, js, ym)
+		if s != StorageJSON || v != StorageJSON {
+			t.Fatalf("settings=%s viewed=%s, want json/json", s, v)
+		}
+	})
+	t.Run("named storage wins over the old flags", func(t *testing.T) {
+		buf, _ := json.Marshal(&BTSets{SettingsStorage: "yaml", ViewedStorage: "yaml"})
+		ym.Set("Settings", "BitTorr", buf)
+		js.Clear("Settings")
+		s, v := determineStoragePreferences(bbolt, js, ym)
+		if s != StorageYAML || v != StorageYAML {
+			t.Fatalf("settings=%s viewed=%s, want yaml/yaml", s, v)
 		}
 	})
 }
 
 func TestLoadExistingSettings(t *testing.T) {
 	bbolt, js := newMemDB(), newMemDB()
-	if loadExistingSettings(bbolt, js) != nil {
+	ym := newMemDB()
+	if loadExistingSettings(bbolt, js, ym) != nil {
 		t.Fatal("settings from nothing")
 	}
 
 	buf, _ := json.Marshal(&BTSets{ConnectionsLimit: 11})
 	bbolt.Set("Settings", "BitTorr", buf)
-	if got := loadExistingSettings(bbolt, js); got == nil || got.ConnectionsLimit != 11 {
+	if got := loadExistingSettings(bbolt, js, ym); got == nil || got.ConnectionsLimit != 11 {
 		t.Fatalf("bbolt fallback: %+v", got)
 	}
 
 	jbuf, _ := json.Marshal(&BTSets{ConnectionsLimit: 22})
 	js.Set("Settings", "BitTorr", jbuf)
-	if got := loadExistingSettings(bbolt, js); got == nil || got.ConnectionsLimit != 22 {
+	if got := loadExistingSettings(bbolt, js, ym); got == nil || got.ConnectionsLimit != 22 {
 		t.Fatalf("json first: %+v", got)
 	}
 
 	js.Set("Settings", "BitTorr", []byte(`{broken`))
-	if got := loadExistingSettings(bbolt, js); got == nil || got.ConnectionsLimit != 11 {
+	if got := loadExistingSettings(bbolt, js, ym); got == nil || got.ConnectionsLimit != 11 {
 		t.Fatalf("corrupt json falls back to bbolt: %+v", got)
 	}
 	bbolt.Set("Settings", "BitTorr", []byte(`{broken`))
-	if loadExistingSettings(bbolt, js) != nil {
+	if loadExistingSettings(bbolt, js, ym) != nil {
 		t.Fatal("both corrupt must give nil")
 	}
 }

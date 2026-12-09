@@ -168,11 +168,11 @@ The shell commands require the GStreamer `bin` directory on `PATH`. For an embed
 
 Settings are stored separately from the main BitTorrent settings and take effect for new tasks. Existing tasks keep the configuration with which they were created.
 
-## `settings.json` block
+## Settings file block
 
-GStreamer options are stored under the top-level `gstreamer` key in `settings.json`. Legacy keys `gst` and `GStreamer` are still read on load; saving from the web UI or API writes the `gstreamer` key.
+GStreamer options are stored under the top-level `gstreamer` key in the settings file (`settings.yaml`, or `settings.json` on installs that kept JSON). Legacy keys `gst` and `GStreamer` are still read on load; saving from the web UI or API writes the `gstreamer` key.
 
-Example (`settings.json`):
+Example (JSON form; the same keys apply in YAML):
 
 ```json
 {

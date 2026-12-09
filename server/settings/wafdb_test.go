@@ -113,3 +113,41 @@ func TestWAFConfigErrorsAndReadOnly(t *testing.T) {
 		t.Fatal("expected read-only error")
 	}
 }
+
+// With the settings routed (here YAML), the waf entry lives there and not in settings.json.
+func TestWAFConfigFollowsSettingsBackend(t *testing.T) {
+	initStorageTest(t)
+	if err := SetWAFConfig(WAFConfig{Whitelist: []string{"10.0.0.1"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(Path, "settings.json")); err == nil {
+		t.Fatal("settings.json written on a yaml install")
+	}
+	cfg, ok, err := GetWAFConfig()
+	if err != nil || !ok || len(cfg.Whitelist) != 1 {
+		t.Fatalf("cfg=%+v ok=%v err=%v", cfg, ok, err)
+	}
+}
+
+// Settings that sat in settings.json next to a BBolt BitTorr row move with the backend.
+func TestWAFConfigMigratesFromJSONToBBolt(t *testing.T) {
+	t.Setenv("TS_SETTINGS_STORAGE", "bbolt")
+	dir := t.TempDir()
+	oldPath, oldSets, oldRO, oldWA := Path, BTsets, ReadOnly, SearchWA
+	Path = dir
+	ReadOnly = false
+	t.Cleanup(func() {
+		CloseDB()
+		Path, BTsets, ReadOnly, SearchWA = oldPath, oldSets, oldRO, oldWA
+	})
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"waf":{"version":1,"whitelist":["1.2.3.4"],"blacklist":[],"referers":[]}}`), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	if err := InitSets(false, false); err != nil {
+		t.Fatal(err)
+	}
+	cfg, ok, err := GetWAFConfig()
+	if err != nil || !ok || len(cfg.Whitelist) != 1 || cfg.Whitelist[0] != "1.2.3.4" {
+		t.Fatalf("cfg=%+v ok=%v err=%v", cfg, ok, err)
+	}
+}

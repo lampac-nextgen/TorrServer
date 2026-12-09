@@ -395,6 +395,7 @@
     "FriendlyName": "Nom du serveur (DLNA/Bonjour)",
     "FriendlyNameHint": "Laisser vide pour utiliser la valeur par défaut",
     "JsonFile": "Fichier JSON",
+    "YamlFile": "Fichier YAML",
     "MergeAllM3U": "Combiner les listes M3U",
     "MergeAllM3UHint": "Tous les fichiers apparaissent dans une seule liste (http://host:port/playlistall/all.m3u), au lieu d'une liste distincte pour chaque torrent.",
     "MobileAppInstantHint": "Ces options s'enregistrent immédiatement dans ce navigateur — Enregistrer n'est pas nécessaire.",

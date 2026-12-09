@@ -4,7 +4,7 @@ TorrServer includes an HTTP access WAF that filters clients by IP address and by
 
 ## Configuration
 
-WAF configuration is stored in the top-level **`waf`** object in **`settings.json`**. Each rule is a separate array entry:
+WAF configuration is stored in the top-level **`waf`** object in the settings file (`settings.yaml` by default, or `settings.json` on installs that kept JSON). Each rule is a separate array entry:
 
 ```json
 {
@@ -25,9 +25,9 @@ WAF configuration is stored in the top-level **`waf`** object in **`settings.jso
 }
 ```
 
-On first start, if `settings.json` has **no** `waf` key yet and legacy ACL files **`wip.txt`** (whitelist) / **`bip.txt`** (blacklist) exist in the config directory (same place as `config.db`), TorrServer imports them into `waf` arrays and renames the sources to **`wip.txt.bak`** / **`bip.txt.bak`**. Those backups are not read again. If a `waf` key already exists (even with empty lists), legacy files are left untouched.
+On first start, if the settings file has **no** `waf` key yet and legacy ACL files **`wip.txt`** (whitelist) / **`bip.txt`** (blacklist) exist in the config directory (same place as `config.db`), TorrServer imports them into `waf` arrays and renames the sources to **`wip.txt.bak`** / **`bip.txt.bak`**. Those backups are not read again. If a `waf` key already exists (even with empty lists), legacy files are left untouched.
 
-Changes saved through the web UI or API are applied immediately. After editing `settings.json` manually, restart TorrServer to load the changes.
+Changes saved through the web UI or API are applied immediately. After editing the settings file manually, restart TorrServer to load the changes.
 
 ## IP rules
 
