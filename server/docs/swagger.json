@@ -1401,6 +1401,7 @@
                     },
                     {
                         "enum": [
+                            "yaml",
                             "json",
                             "bbolt"
                         ],
@@ -1411,6 +1412,7 @@
                     },
                     {
                         "enum": [
+                            "yaml",
                             "json",
                             "bbolt"
                         ],
@@ -2519,6 +2521,10 @@
                     "description": "0 - don`t add, 1 - add retrackers (def), 2 - remove retrackers 3 - replace retrackers",
                     "type": "integer"
                 },
+                "settingsStorage": {
+                    "description": "SettingsStorage and ViewedStorage (\"yaml\", \"json\" or \"bbolt\") say what the two\nbools above cannot. When empty, the bools decide.",
+                    "type": "string"
+                },
                 "showFSActiveTorr": {
                     "description": "FS",
                     "type": "boolean"
@@ -2576,6 +2582,9 @@
                 "useDisk": {
                     "description": "Disk",
                     "type": "boolean"
+                },
+                "viewedStorage": {
+                    "type": "string"
                 }
             }
         },

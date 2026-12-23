@@ -1408,6 +1408,7 @@ const docTemplate = `{
                     },
                     {
                         "enum": [
+                            "yaml",
                             "json",
                             "bbolt"
                         ],
@@ -1418,6 +1419,7 @@ const docTemplate = `{
                     },
                     {
                         "enum": [
+                            "yaml",
                             "json",
                             "bbolt"
                         ],
@@ -2526,6 +2528,10 @@ const docTemplate = `{
                     "description": "0 - don` + "`" + `t add, 1 - add retrackers (def), 2 - remove retrackers 3 - replace retrackers",
                     "type": "integer"
                 },
+                "settingsStorage": {
+                    "description": "SettingsStorage and ViewedStorage (\"yaml\", \"json\" or \"bbolt\") say what the two\nbools above cannot. When empty, the bools decide.",
+                    "type": "string"
+                },
                 "showFSActiveTorr": {
                     "description": "FS",
                     "type": "boolean"
@@ -2583,6 +2589,9 @@ const docTemplate = `{
                 "useDisk": {
                     "description": "Disk",
                     "type": "boolean"
+                },
+                "viewedStorage": {
+                    "type": "string"
                 }
             }
         },

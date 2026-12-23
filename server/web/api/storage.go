@@ -32,8 +32,8 @@ func GetStorageSettings(c *gin.Context) {
 // @Produce json
 // @Security BasicAuth
 // @Param request body map[string]interface{} true "Storage preferences to update"
-// @Param settings formData string false "Settings storage type" Enums(json,bbolt)
-// @Param viewed formData string false "Viewed history storage type" Enums(json,bbolt)
+// @Param settings formData string false "Settings storage type" Enums(yaml,json,bbolt)
+// @Param viewed formData string false "Viewed history storage type" Enums(yaml,json,bbolt)
 // @Success 200 {object} map[string]string "Update successful"
 // @Failure 400 {object} map[string]string "Invalid input data"
 // @Failure 401 {object} map[string]string "Unauthorized"
@@ -73,14 +73,14 @@ func UpdateStorageSettings(c *gin.Context) {
 
 	// Validate preferences - only validate if provided
 	if settingsPref, ok := prefs["settings"].(string); ok && settingsPref != "" {
-		if settingsPref != "json" && settingsPref != "bbolt" {
+		if settingsPref != "yaml" && settingsPref != "json" && settingsPref != "bbolt" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid settings storage value"})
 			return
 		}
 	}
 
 	if viewedPref, ok := prefs["viewed"].(string); ok && viewedPref != "" {
-		if viewedPref != "json" && viewedPref != "bbolt" {
+		if viewedPref != "yaml" && viewedPref != "json" && viewedPref != "bbolt" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid viewed storage value"})
 			return
 		}

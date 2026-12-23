@@ -402,6 +402,11 @@ definitions:
         description: 0 - don`t add, 1 - add retrackers (def), 2 - remove retrackers
           3 - replace retrackers
         type: integer
+      settingsStorage:
+        description: |-
+          SettingsStorage and ViewedStorage ("yaml", "json" or "bbolt") say what the two
+          bools above cannot. When empty, the bools decide.
+        type: string
       showFSActiveTorr:
         description: FS
         type: boolean
@@ -443,6 +448,8 @@ definitions:
       useDisk:
         description: Disk
         type: boolean
+      viewedStorage:
+        type: string
     type: object
   settings.CategoryType:
     enum:
@@ -1724,6 +1731,7 @@ paths:
           type: object
       - description: Settings storage type
         enum:
+        - yaml
         - json
         - bbolt
         in: formData
@@ -1731,6 +1739,7 @@ paths:
         type: string
       - description: Viewed history storage type
         enum:
+        - yaml
         - json
         - bbolt
         in: formData

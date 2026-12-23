@@ -395,6 +395,7 @@
     "FriendlyName": "Numele serverului (DLNA/Bonjour)",
     "FriendlyNameHint": "Lăsați necompletat pentru a utiliza valoarea implicită",
     "JsonFile": "Fișier JSON",
+    "YamlFile": "Fișier YAML",
     "MergeAllM3U": "Combină playlisturile M3U",
     "MergeAllM3UHint": "Toate fișierele apar într-un singur playlist (http://host:port/playlistall/all.m3u), în loc de playlist pentru fiecare torrent.",
     "MobileAppInstantHint": "Aceste comutatoare se salvează imediat în browser — Salvare nu este necesară.",

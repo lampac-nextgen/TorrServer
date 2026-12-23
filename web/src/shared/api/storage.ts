@@ -2,7 +2,7 @@ import axios from 'axios'
 
 import { storageSettingsHost } from 'shared/api/hosts'
 
-export type StorageBackend = 'json' | 'bbolt'
+export type StorageBackend = 'yaml' | 'json' | 'bbolt'
 
 export interface StorageSettings {
   settings: StorageBackend
@@ -12,21 +12,24 @@ export interface StorageSettings {
 
 /**
  * Default persistence backends when `/storage/settings` has never been saved:
- * editable JSON for BTSets, robust BBolt for viewed/resume history.
+ * editable YAML for BTSets, robust BBolt for viewed/resume history.
  */
 export const defaultStorageSettings = (): StorageSettings => ({
-  settings: 'json',
+  settings: 'yaml',
   viewed: 'bbolt',
 })
 
-/** Coerces unknown server values to the two known backends (safe defaults on garbage). */
+const toBackend = (value: unknown, fallback: StorageBackend): StorageBackend =>
+  value === 'yaml' || value === 'json' || value === 'bbolt' ? value : fallback
+
+/** Coerces unknown server values to the known backends (safe defaults on garbage). */
 export const getStorageSettings = async (signal?: AbortSignal): Promise<StorageSettings> => {
   const { data } = await axios.get<Partial<StorageSettings> & { viewedCount?: number }>(storageSettingsHost(), {
     signal,
   })
   return {
-    settings: data.settings === 'bbolt' ? 'bbolt' : 'json',
-    viewed: data.viewed === 'json' ? 'json' : 'bbolt',
+    settings: toBackend(data.settings, 'json'),
+    viewed: toBackend(data.viewed, 'bbolt'),
     viewedCount: typeof data.viewedCount === 'number' ? data.viewedCount : undefined,
   }
 }

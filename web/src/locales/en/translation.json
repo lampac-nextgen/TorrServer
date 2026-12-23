@@ -395,6 +395,7 @@
     "FriendlyName": "Server Name (DLNA/Bonjour)",
     "FriendlyNameHint": "Leave blank to use default",
     "JsonFile": "JSON File",
+    "YamlFile": "YAML File",
     "MergeAllM3U": "Combine M3U playlists",
     "MergeAllM3UHint": "Lists all files in one (http://host:port/playlistall/all.m3u) playlist instead of a separate playlist for each torrent.",
     "MobileAppInstantHint": "These toggles save immediately in this browser — Save is not required.",

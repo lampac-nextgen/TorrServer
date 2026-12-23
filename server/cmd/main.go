@@ -33,12 +33,14 @@ import (
 
 type args struct {
 	Port        string   `arg:"-p" help:"web server port (default 8090)"`
-	IPs         []string `arg:"-i,--ip,separate" help:"web server bind addr (repeatable; default empty binds all interfaces)"`
+	IPs         []string `arg:"-i,--ip,separate" help:"web server bind addr (repeatable; default empty binds all interfaces)" yaml:"ip"`
 	Ssl         bool     `help:"enables https"`
 	SslPort     string   `help:"web server ssl port, If not set, will be set to default 8091 or taken from db(if stored previously). Accepted if --ssl enabled."`
 	SslCert     string   `help:"path to ssl cert file. If not set, will be taken from db(if stored previously) or default self-signed certificate/key will be generated. Accepted if --ssl enabled."`
 	SslKey      string   `help:"path to ssl key file. If not set, will be taken from db(if stored previously) or default self-signed certificate/key will be generated. Accepted if --ssl enabled."`
-	Path        string   `arg:"-d" help:"database and config dir path"`
+	Config      string   `arg:"--config" help:"YAML file with the options below (default <path>/torrserver.yaml if it exists); flags override it" yaml:"-"`
+	DumpConfig  bool     `arg:"--dump-config" help:"print the options in effect (flags over torrserver.yaml) as YAML and exit" yaml:"-"`
+	Path        string   `arg:"-d" help:"database and config dir path" yaml:"-"`
 	LogPath     string   `arg:"-l" help:"server log file path"`
 	WebLogPath  string   `arg:"-w" help:"web access log file path"`
 	LogLevel    string   `arg:"--loglevel" help:"log level: debug, info, warn, error or none (default info; the EnableDebug setting raises it to debug when this is not set)"`
@@ -60,11 +62,11 @@ type args struct {
 	WebDAV      bool     `help:"web dav enable"`
 	ProxyURL    string   `help:"proxy URL for BitTorrent traffic (http, socks4, socks5, socks5h), e.g. socks5://user:password@127.0.0.1:8080"`
 	ProxyMode   string   `help:"proxy mode: tracker (only HTTP trackers, default), peers (only peer connections), or full (all traffic)"`
-	ForceHTTPS  bool     `arg:"--force-https" help:"redirect all HTTP requests to HTTPS (requires --ssl)"`
-	HTTPSOnly   bool     `arg:"--https-only" help:"with --ssl, don't open the plain HTTP port (--port): everything is served over HTTPS only. Players and TVs need a trusted certificate"`
-	HTTPMedia   bool     `arg:"--http-media" help:"with --force-https, keep serving media URLs (/stream, /play, playlists) over plain HTTP for players and TVs that can't use HTTPS. Stream URLs and Basic auth credentials then travel unencrypted: use on trusted networks only"`
+	ForceHTTPS  bool     `arg:"--force-https" help:"redirect all HTTP requests to HTTPS (requires --ssl)" yaml:"force-https"`
+	HTTPSOnly   bool     `arg:"--https-only" help:"with --ssl, don't open the plain HTTP port (--port): everything is served over HTTPS only. Players and TVs need a trusted certificate" yaml:"https-only"`
+	HTTPMedia   bool     `arg:"--http-media" help:"with --force-https, keep serving media URLs (/stream, /play, playlists) over plain HTTP for players and TVs that can't use HTTPS. Stream URLs and Basic auth credentials then travel unencrypted: use on trusted networks only" yaml:"http-media"`
 	Pprof       bool     `arg:"--pprof" help:"enable /debug/pprof (pair with -a; exposes heap)"`
-	NoShutdown  bool     `arg:"--disable-shutdown" help:"don't serve /shutdown: nobody can stop the server over HTTP"`
+	NoShutdown  bool     `arg:"--disable-shutdown" help:"don't serve /shutdown: nobody can stop the server over HTTP" yaml:"disable-shutdown"`
 }
 
 func (args) Version() string {
@@ -105,6 +107,21 @@ func run(argv []string) int {
 
 	if params.Path == "" {
 		params.Path, _ = os.Getwd()
+	}
+
+	if params, err = withConfigFile(argv, params); err != nil {
+		_, _ = fmt.Fprintln(os.Stdout, "error:", err)
+		return 2
+	}
+
+	if params.DumpConfig {
+		out, err := dumpConfig(params)
+		if err != nil {
+			_, _ = fmt.Fprintln(os.Stdout, "error:", err)
+			return 2
+		}
+		_, _ = fmt.Fprint(os.Stdout, out)
+		return 0
 	}
 
 	if params.Port == "" {

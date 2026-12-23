@@ -1,0 +1,83 @@
+# Settings file, written by the server (the web UI, POST /settings). It is read at start-up.
+# New installs get this file as <path>/settings.yaml; an existing settings.json or config.db
+# is used until you pick YAML in Settings -> Storage.
+# The server rewrites the file when settings change, so comments are lost: keep
+# hand-written options in torrserver.yaml. Stop the server before editing this one.
+# Sizes are bytes, rates are KB/s (0 is unlimited), timeouts are seconds.
+BitTorr:
+  # Cache
+  CacheSize: 67108864         # 64 MiB
+  ReaderReadAHead: 95         # percent, 5-100
+  PreloadCache: 50            # percent
+
+  # Disk cache
+  UseDisk: false
+  TorrentsSavePath: ""
+  RemoveCacheOnDrop: false
+
+  # Torrent
+  ForceEncrypt: false
+  RetrackersMode: 1           # 0 add file list, 1 file + defaults, 2 replace with file, 3 file + defaults replace
+  TrackersListURL: ""         # remote list tried before the built-in mirrors
+  DefaultTrackers: |-         # local list, one announce URL per line
+    udp://tracker.opentrackr.org:1337/announce
+    udp://explodie.org:6969/announce
+  TorrentDisconnectTimeout: 30
+  EnableDebug: false
+
+  # Network
+  EnableIPv6: false
+  DisableTCP: false
+  DisableUTP: false
+  DisableUPNP: false
+  DisableDHT: false
+  DisablePEX: false
+  DisableUpload: false
+  DownloadRateLimit: 0
+  UploadRateLimit: 0
+  ConnectionsLimit: 25
+  PeersListenPort: 0          # 0 is random
+  EnableLPD: true
+  LPDIPv6: false
+
+  # HTTPS (also set by --sslport, --sslcert and --sslkey)
+  SslPort: 0
+  SslCert: ""
+  SslKey: ""
+
+  # Discovery and search
+  EnableDLNA: false
+  EnableBonjour: true
+  FriendlyName: ""            # shared by DLNA and Bonjour
+  EnableRutorSearch: false
+  EnableTorznabSearch: false
+  TorznabUrls:
+    - Name: JacRed
+      Host: https://jacred.example/api/v2.0/indexers/all/results/torznab/
+      Key: ""
+      Categories: ""
+      CatType: all            # default, manual or all
+  TMDBSettings:
+    APIKey: ""
+    APIURL: https://api.themoviedb.org
+    ImageURL: https://image.tmdb.org
+    ImageURLRu: https://imagetmdb.com
+
+  # Player and library
+  ResponsiveMode: true
+  ShowFSActiveTorr: true
+  TrackTimecode: false
+  MergeAllM3U: false
+
+  # Storage backends: yaml, json or bbolt. Change them in the UI: the data moves with them.
+  SettingsStorage: yaml
+  ViewedStorage: bbolt
+  StoreSettingsInJson: false  # old flags, kept in step with the two lines above
+  StoreViewedInJson: false
+
+# Optional: HTTP access lists. Written by the Settings -> WAF page.
+# waf:
+#   version: 1
+#   whitelist: []
+#   blacklist: []
+#   referers: []

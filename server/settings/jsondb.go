@@ -11,6 +11,8 @@ import (
 	"sync"
 
 	"server/log"
+
+	"github.com/goccy/go-yaml"
 )
 
 type JsonDB struct {
@@ -19,6 +21,7 @@ type JsonDB struct {
 	filenameExtension string
 	fileMode          fs.FileMode
 	xPathDelimeter    string
+	yaml              bool // the file is YAML (see yamlcodec.go), not JSON
 }
 
 var (
@@ -41,6 +44,41 @@ func NewJsonDB() TorrServerDB {
 	return globalJsonDB
 }
 
+// NewYamlDB stores the same entries as NewJsonDB in <xpath>.yaml files.
+func NewYamlDB() TorrServerDB {
+	return &JsonDB{
+		Path:              Path,
+		filenameDelimiter: ".",
+		filenameExtension: ".yaml",
+		fileMode:          fs.FileMode(0o666),
+		xPathDelimeter:    "/",
+		yaml:              true,
+	}
+}
+
+// decode reads a file body.
+func (v *JsonDB) decode(b []byte, o any) error {
+	if v.yaml {
+		return yaml.Unmarshal(b, o)
+	}
+	return json.Unmarshal(b, o)
+}
+
+// parseValue reads a value handed to Set, which is always JSON.
+func (v *JsonDB) parseValue(b []byte, o *map[string]interface{}) error {
+	if v.yaml {
+		return parseJSONForYAML(b, o)
+	}
+	return json.Unmarshal(b, o)
+}
+
+func (v *JsonDB) encode(o map[string]interface{}) ([]byte, error) {
+	if v.yaml {
+		return encodeYAML(o)
+	}
+	return json.MarshalIndent(o, "", "  ")
+}
+
 func (v *JsonDB) CloseDB() {
 	// Not necessary
 }
@@ -48,7 +86,7 @@ func (v *JsonDB) CloseDB() {
 func (v *JsonDB) Set(xPath, name string, value []byte) {
 	var err error = nil
 	jsonObj := map[string]interface{}{}
-	if err := json.Unmarshal(value, &jsonObj); err == nil {
+	if err := v.parseValue(value, &jsonObj); err == nil {
 		if filename, err := v.xPathToFilename(xPath); err == nil {
 			v.lock(filename)
 			defer v.unlock(filename)
@@ -177,7 +215,7 @@ func (v *JsonDB) readJsonFileAsMap(filename string) (map[string]interface{}, err
 		v.log(fmt.Sprintf("readJsonFileAsMap(%s) read error", filename), err)
 		return nil, err
 	}
-	if err = json.Unmarshal(fileData, &jsonData); err != nil {
+	if err = v.decode(fileData, &jsonData); err != nil {
 		v.log(fmt.Sprintf("readJsonFileAsMap(%s) parse error, %d bytes", filename, len(fileData)), err)
 		return nil, fmt.Errorf("%w: %v", errBadJSON, err)
 	}
@@ -207,7 +245,7 @@ func (v *JsonDB) readForUpdate(filename string) (map[string]interface{}, error) 
 // for what followed.
 func (v *JsonDB) writeMapAsJsonFile(filename string, o map[string]interface{}) error {
 	path := filepath.Join(v.Path, filename)
-	fileData, err := json.MarshalIndent(o, "", "  ")
+	fileData, err := v.encode(o)
 	if err != nil {
 		v.log(fmt.Sprintf("writeMapAsJsonFile(%s) marshal error", filename), err)
 		return err

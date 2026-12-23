@@ -1,0 +1,48 @@
+# TorrServer startup options: copy to <path>/torrserver.yaml (or pass --config FILE).
+# Every key is a command-line flag without the dashes; flags override this file.
+# The values below are the defaults, so this file changes nothing as it is.
+# `torrserver ... --dump-config` prints the options you gave as a ready file.
+# The server only reads this file. Settings changed in the UI are in settings.yaml.
+# (--path/-d and --config are flags only: the file is found through them.)
+
+# --- Web server ---
+port: "8090"            # HTTP port (-p)
+ip: []                  # bind addresses (-i), a list; empty binds all interfaces
+ssl: false              # enable HTTPS
+sslport: ""             # HTTPS port, default 8091
+sslcert: ""             # certificate file; empty uses the stored one or a self-signed one
+sslkey: ""              # key file
+force-https: false      # redirect HTTP to HTTPS (needs ssl)
+http-media: false       # with force-https, keep /stream, /play and playlists on plain HTTP
+https-only: false       # with ssl, don't open the plain HTTP port
+httpauth: false         # HTTP Basic auth on all requests (-a), users in <path>/accs.db
+searchwa: false         # search without auth (-s)
+disable-shutdown: false # don't serve /shutdown
+pprof: false            # /debug/pprof, use with httpauth
+
+# --- Logs ---
+logpath: ""             # server log file (-l)
+weblogpath: ""          # web access log file (-w)
+loglevel: ""            # debug, info, warn, error or none; empty is info
+logformat: ""           # text (default) or json
+logmaxsize: 0           # rotate at this size in MiB; 0 is 50
+logkeep: 0              # rotated files to keep; 0 is 3
+
+# --- Process ---
+rdb: false              # read-only database (-r)
+dontkill: false         # ignore stop signals (-k)
+ui: false               # open the web page in a browser (-u)
+
+# --- BitTorrent ---
+torrentsdir: ""         # autoload .torrent files from this directory (-t)
+torrentaddr: ""         # peer address, like ":32000" or "127.0.0.1:32768"
+pubipv4: ""             # public IPv4 (-4)
+pubipv6: ""             # public IPv6 (-6)
+maxsize: ""             # max stream size in bytes (-m)
+proxyurl: ""            # for BitTorrent traffic, e.g. socks5h://user:password@host:2080
+proxymode: ""           # tracker (default), peers or full
+
+# --- Integrations ---
+tgtoken: ""             # Telegram bot token (-T)
+fusepath: ""            # FUSE mount path (-f)
+webdav: false           # serve WebDAV

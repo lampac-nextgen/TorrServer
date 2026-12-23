@@ -178,23 +178,23 @@ func TestStorageSwitchesAndLoad(t *testing.T) {
 		t.Fatal("prefs")
 	}
 	ReadOnly = true
-	if err := SwitchSettingsStorage(true); err == nil {
+	if err := SwitchSettingsStorage(StorageJSON); err == nil {
 		t.Fatal("readonly settings switch")
 	}
-	if err := SwitchViewedStorage(false); err == nil {
+	if err := SwitchViewedStorage(StorageBBolt); err == nil {
 		t.Fatal("readonly viewed switch")
 	}
 	ReadOnly = false
-	if err := SwitchSettingsStorage(false); err != nil {
+	if err := SwitchSettingsStorage(StorageBBolt); err != nil {
 		t.Fatal(err)
 	}
-	if err := SwitchSettingsStorage(true); err != nil {
+	if err := SwitchSettingsStorage(StorageJSON); err != nil {
 		t.Fatal(err)
 	}
-	if err := SwitchViewedStorage(true); err != nil {
+	if err := SwitchViewedStorage(StorageJSON); err != nil {
 		t.Fatal(err)
 	}
-	if err := SwitchViewedStorage(false); err != nil {
+	if err := SwitchViewedStorage(StorageBBolt); err != nil {
 		t.Fatal(err)
 	}
 	tdb.Set("Settings", "BitTorr", []byte(`{"CacheSize":1048576,"ReaderReadAHead":10}`))

@@ -100,6 +100,10 @@ type BTSets struct {
 	// Storage preferences
 	StoreSettingsInJson bool
 	StoreViewedInJson   bool
+	// SettingsStorage and ViewedStorage ("yaml", "json" or "bbolt") say what the two
+	// bools above cannot. When empty, the bools decide.
+	SettingsStorage string `json:",omitempty"`
+	ViewedStorage   string `json:",omitempty"`
 
 	// Viewed timecodes
 	TrackTimecode bool // store playback position (timecode) in viewed data
@@ -170,6 +174,22 @@ func SetBTSets(sets *BTSets) {
 	if ReadOnly || sets == nil {
 		return
 	}
+	// A client that never heard of the storage names sends them empty. It keeps ours,
+	// unless its old flag asks for another backend (json, or not json).
+	if BTsets != nil {
+		if sets.SettingsStorage == "" {
+			sets.SettingsStorage = BTsets.SettingsKind()
+			if sets.StoreSettingsInJson != (sets.SettingsStorage == StorageJSON) {
+				sets.SettingsStorage = storageKind("", sets.StoreSettingsInJson)
+			}
+		}
+		if sets.ViewedStorage == "" {
+			sets.ViewedStorage = BTsets.ViewedKind()
+			if sets.StoreViewedInJson != (sets.ViewedStorage == StorageJSON) {
+				sets.ViewedStorage = storageKind("", sets.StoreViewedInJson)
+			}
+		}
+	}
 	// failsafe checks (use defaults)
 	if sets.CacheSize == 0 {
 		sets.CacheSize = 64 * 1024 * 1024
@@ -189,6 +209,13 @@ func SetBTSets(sets *BTSets) {
 	}
 
 	keepOneTransport(sets)
+	// Keep the old flags in step for older readers of the file
+	if sets.SettingsStorage != "" {
+		sets.StoreSettingsInJson = sets.SettingsStorage == StorageJSON
+	}
+	if sets.ViewedStorage != "" {
+		sets.StoreViewedInJson = sets.ViewedStorage == StorageJSON
+	}
 
 	if sets.PreloadCache < 0 {
 		sets.PreloadCache = 0
@@ -243,6 +270,12 @@ func SetDefaultConfig() {
 	sets.ResponsiveMode = true
 	sets.ShowFSActiveTorr = true
 	sets.StoreSettingsInJson = true
+	// A reset must not move the data: keep the backends in use
+	if BTsets != nil {
+		sets.SettingsStorage, sets.ViewedStorage = BTsets.SettingsKind(), BTsets.ViewedKind()
+		sets.StoreSettingsInJson = sets.SettingsStorage == StorageJSON
+		sets.StoreViewedInJson = sets.ViewedStorage == StorageJSON
+	}
 	sets.EnableLPD = true
 	sets.LPDIPv6 = false
 	sets.EnableBonjour = true
