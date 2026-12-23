@@ -1,0 +1,1042 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+# TorrServer — go-task build system (side-by-side with Makefile)
+# Local build: .goreleaser.local.yaml | Release: .goreleaser.yaml
+# Usage: task --list | task help
+
+version: '3'
+
+dotenv: ['.github/versions.env']
+
+set: [errexit, nounset, pipefail]
+
+vars:
+  PROJECT_NAME: TorrServer
+  RUNTIME_NAME: torrserver
+  GORELEASER_CONFIG: '{{.GORELEASER_CONFIG | default ".goreleaser.local.yaml"}}'
+  GORELEASER_RELEASE_CONFIG: '{{.GORELEASER_RELEASE_CONFIG | default ".goreleaser.yaml"}}'
+  DIST_DIR: '{{.DIST_DIR | default "dist"}}'
+  DATA_DIR: '{{.DATA_DIR | default "data"}}'
+  CACHE_DIR: '{{.ROOT_DIR}}/.cache'
+  CACHE_GO_MOD: '{{.ROOT_DIR}}/.cache/go-mod'
+  CACHE_GO_BUILD: '{{.ROOT_DIR}}/.cache/go-build'
+  E2E_DIR: '{{.ROOT_DIR}}/tmp/e2e'
+  DOCKER_CONTEXT_DIR: dist/docker-context
+  DOCKER_TAG: '{{.DOCKER_TAG | default "local"}}'
+  IMAGE_BUILDER: torrserver.builder
+
+  # Toolchain (prefers go<GO_VERSION> from .github/versions.env; falls back to `go`)
+  GO_BINARY:
+    sh: |
+      v="${GO_VERSION:-}"
+      if [ -n "$v" ] && command -v "go${v}" >/dev/null 2>&1; then
+        echo "go${v}"
+      else
+        echo "go"
+      fi
+  GO_ANDROID_BINARY:
+    sh: |
+      v="${GO_ANDROID_VERSION:-}"
+      if [ -n "$v" ] && command -v "go${v}" >/dev/null 2>&1; then
+        echo "go${v}"
+      else
+        echo "go"
+      fi
+
+  # Host platform defaults (overridable via CLI/env: GOOS=linux GOARCH=amd64)
+  HOST_GOOS:
+    sh: go env GOOS
+  HOST_GOARCH:
+    sh: go env GOARCH
+  HOST_GOARM:
+    sh: go env GOARM
+  HOST_UNAME_M:
+    sh: uname -m
+
+  # Docker / GHCR (auto from git origin; matches .github/workflows/release.yml)
+  GIT_ORIGIN_SLUG:
+    sh: |
+      git remote get-url origin 2>/dev/null \
+        | tr '[:upper:]' '[:lower:]' \
+        | sed 's/.*github.com[:/]//; s/\.git$//' || true
+  REGISTRY_IMAGE: '{{.REGISTRY_IMAGE | default (default "lampac-nextgen/torrserver" .GIT_ORIGIN_SLUG)}}'
+  DOCKER_IMAGE_ID: '{{.DOCKER_IMAGE_ID | default (printf "ghcr.io/%s" .REGISTRY_IMAGE)}}'
+  IMAGE_RELEASE: '{{.IMAGE_RELEASE | default .DOCKER_IMAGE_ID}}'
+  DOCKER_ARCH_DEFAULT:
+    sh: |
+      case "$(uname -m)" in
+        arm64|aarch64) echo "arm64" ;;
+        *) echo "amd64" ;;
+      esac
+  DOCKER_ARCH: '{{.DOCKER_ARCH | default .DOCKER_ARCH_DEFAULT}}'
+  DOCKER_PLATFORM: '{{.DOCKER_PLATFORM | default (printf "linux/%s" .DOCKER_ARCH)}}'
+  DOCKER_PLATFORM_DIR: '{{.DOCKER_PLATFORM_DIR | default (printf "linux_%s" .DOCKER_ARCH)}}'
+  DOCKER_TAG_RELEASE: '{{.DOCKER_TAG_RELEASE | default (printf "latest-%s" .DOCKER_ARCH)}}'
+
+  # Paths
+  DATA_ABS:
+    sh: |
+      d="{{.DATA_DIR}}"
+      case "$d" in
+        /*) echo "$d" ;;
+        *) echo "{{.ROOT_DIR}}/$d" ;;
+      esac
+  NDK_TOOLCHAIN: '{{.NDK_TOOLCHAIN | default (printf "%s/toolchains/llvm/prebuilt/linux-x86_64" (.ANDROID_NDK_LATEST_HOME | default ""))}}'
+
+  # Optional build toggles
+  USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER | default ""}}'
+  VERBOSE: '{{.VERBOSE | default ""}}'
+  ENABLE_UPX: '{{.ENABLE_UPX | default ""}}'
+  SKIP_UPX: '{{.SKIP_UPX | default ""}}'
+  SKIP_BEFORE: '{{.SKIP_BEFORE | default ""}}'
+  SKIP: '{{.SKIP | default ""}}'
+
+tasks:
+  # ── Default & Help ──────────────────────────────────────────────────────────
+
+  default:
+    desc: Build binary for host platform (default)
+    cmds:
+      - task: binary
+
+  help:
+    desc: List all available tasks
+    silent: true
+    cmds:
+      - task --list
+
+  # ── Internal Guards & Helpers ───────────────────────────────────────────────
+
+  guard-docker-amd64:
+    internal: true
+    run: once
+    silent: true
+    preconditions:
+      - sh: docker run --rm --platform=linux/amd64 alpine uname -m >/dev/null 2>&1
+        msg: |
+          Error: Docker cannot run linux/amd64 containers on this host.
+          On macOS: enable Rosetta in Docker Desktop -> Settings -> General.
+          See docs/BUILD.md
+
+  guard-goreleaser:
+    internal: true
+    run: once
+    silent: true
+    preconditions:
+      - sh: |
+          [ "{{.USE_DOCKER_BUILDER}}" = "1" ] || command -v goreleaser >/dev/null 2>&1
+        msg: |
+          Error: 'goreleaser' not found.
+          Install: task install-goreleaser
+          Or use: task binary USE_DOCKER_BUILDER=1
+
+  guard-upx:
+    internal: true
+    run: once
+    silent: true
+    preconditions:
+      - sh: |
+          skip_upx="{{.SKIP_UPX}}"
+          enable_upx="{{.ENABLE_UPX}}"
+          use_docker="{{.USE_DOCKER_BUILDER}}"
+          if [ -n "$skip_upx" ] || [ "$use_docker" = "1" ]; then
+            exit 0
+          fi
+          if [ "$enable_upx" = "1" ]; then
+            command -v upx >/dev/null 2>&1
+          fi
+        msg: |
+          Error: 'upx' not found.
+          Install upx, or run with SKIP_UPX=1.
+
+  guard-ndk:
+    internal: true
+    run: once
+    silent: true
+    preconditions:
+      - sh: |
+          [ "{{.USE_DOCKER_BUILDER}}" = "1" ] || [ -d "{{.NDK_TOOLCHAIN}}" ]
+        msg: |
+          Error: Android NDK toolchain not found at {{.NDK_TOOLCHAIN}}.
+          Set ANDROID_NDK_LATEST_HOME or NDK_TOOLCHAIN, or run: task android GOARCH=arm64 USE_DOCKER_BUILDER=1
+
+  guard-yarn:
+    internal: true
+    run: once
+    silent: true
+    preconditions:
+      - sh: command -v yarn >/dev/null 2>&1
+        msg: "Error: 'yarn' not found. Please read docs/BUILD.md"
+
+  guard-swag:
+    internal: true
+    run: once
+    silent: true
+    preconditions:
+      - sh: command -v swag >/dev/null 2>&1
+        msg: "Error: 'swag' not found. Install with: task install-swag"
+
+  setup-cache:
+    internal: true
+    run: once
+    status:
+      - test -d "{{.CACHE_GO_MOD}}"
+      - test -d "{{.CACHE_GO_BUILD}}"
+    cmds:
+      - mkdir -p "{{.CACHE_GO_MOD}}" "{{.CACHE_GO_BUILD}}"
+
+  prereqs:
+    internal: true
+    run: once
+    silent: true
+    cmds:
+      - task: guard-goreleaser
+      - task: guard-upx
+        vars:
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+      - task: guard-yarn
+        if: '[ "{{.USE_DOCKER_BUILDER}}" != "1" ] && [ "{{.SKIP_BEFORE}}" != "1" ]'
+      - task: guard-docker-amd64
+        if: '[ "{{.USE_DOCKER_BUILDER}}" = "1" ]'
+      - task: setup-builder
+        if: '[ "{{.USE_DOCKER_BUILDER}}" = "1" ]'
+      - task: setup-cache
+        if: '[ "{{.USE_DOCKER_BUILDER}}" = "1" ]'
+
+  release-prereqs:
+    internal: true
+    run: once
+    silent: true
+    cmds:
+      - task: prereqs
+        vars:
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          SKIP_BEFORE: '{{.SKIP_BEFORE}}'
+      - task: guard-ndk
+        if: '[ "{{.USE_DOCKER_BUILDER}}" != "1" ]'
+
+  goreleaser-exec:
+    internal: true
+    silent: true
+    requires:
+      vars: [GR_CMD_ARGS]
+    cmds:
+      - |
+        use_docker="{{.USE_DOCKER_BUILDER}}"
+        skip_upx="{{.SKIP_UPX}}"
+        enable_upx="{{.ENABLE_UPX}}"
+        if [ -n "$skip_upx" ]; then
+          upx_enabled=false
+        elif [ "$enable_upx" = "1" ] || [ "$use_docker" = "1" ]; then
+          upx_enabled=true
+        else
+          upx_enabled=false
+        fi
+
+        go_bin="{{.GO_BINARY}}"
+        go_android_bin="{{.GO_ANDROID_BINARY}}"
+        if [ "$use_docker" = "1" ]; then
+          go_bin="go"
+          go_android_bin="go"
+        fi
+
+        target_os="{{.GOOS | default .HOST_GOOS}}"
+        target_arch="{{.GOARCH | default .HOST_GOARCH}}"
+        target_arm="{{.GOARM | default .HOST_GOARM}}"
+
+        if [ "$use_docker" = "1" ]; then
+          docker_extra=()
+          if [ "{{.DOCKER_MOUNT_SOCK | default ""}}" = "1" ]; then
+            docker_extra+=(-v /var/run/docker.sock:/var/run/docker.sock)
+          else
+            docker_extra+=(-e "GOOS=${target_os}" -e "GOARCH=${target_arch}" -e "GOARM=${target_arm}")
+          fi
+          docker run --platform=linux/amd64 --rm \
+            -e "GO_BINARY=${go_bin}" \
+            -e "GO_ANDROID_BINARY=${go_android_bin}" \
+            -e "REGISTRY_IMAGE={{.REGISTRY_IMAGE}}" \
+            -e "DOCKER_IMAGE_ID={{.DOCKER_IMAGE_ID}}" \
+            -e "UPX_ENABLED=${upx_enabled}" \
+            -v "{{.ROOT_DIR}}:/go/src/app" \
+            -v "{{.CACHE_GO_MOD}}:/go/pkg/mod" \
+            -v "{{.CACHE_GO_BUILD}}:/root/.cache/go-build" \
+            -w /go/src/app \
+            "${docker_extra[@]}" \
+            "{{.IMAGE_BUILDER}}" \
+            {{.GR_CMD_ARGS}}
+        else
+          GOOS="${target_os}" \
+          GOARCH="${target_arch}" \
+          GOARM="${target_arm}" \
+          GO_BINARY="${go_bin}" \
+          GO_ANDROID_BINARY="${go_android_bin}" \
+          REGISTRY_IMAGE="{{.REGISTRY_IMAGE}}" \
+          DOCKER_IMAGE_ID="{{.DOCKER_IMAGE_ID}}" \
+          UPX_ENABLED="${upx_enabled}" \
+          NDK_TOOLCHAIN="{{.NDK_TOOLCHAIN}}" \
+          goreleaser {{.GR_CMD_ARGS}}
+        fi
+
+  verify-static-linux-bin:
+    internal: true
+    requires:
+      vars: [BIN]
+    silent: true
+    cmds:
+      - |
+        bin="{{.BIN}}"
+        test -f "$bin" || { echo "Binary not found: $bin" >&2; exit 1; }
+        case "$(basename "$bin")" in
+          *-gst-*) echo "gst binary is not for Docker — use id=binary: $bin" >&2; exit 1 ;;
+        esac
+        ftype=$(file -b "$bin")
+        echo "$ftype" | grep -q ELF || { echo "Not an ELF binary: $ftype" >&2; exit 1; }
+        echo "$ftype" | grep -qi Mach-O && { echo "Mach-O binary — use GOOS=linux for Docker" >&2; exit 1; }
+        if command -v readelf >/dev/null 2>&1; then
+          if readelf -d "$bin" 2>/dev/null | grep -q NEEDED; then
+            echo "Expected static Linux binary (no DT_NEEDED):" >&2
+            readelf -d "$bin" | grep NEEDED >&2 || true
+            exit 1
+          fi
+        elif ! echo "$ftype" | grep -q "statically linked"; then
+          echo "Expected statically linked ELF, got: $ftype" >&2
+          exit 1
+        fi
+        echo "OK: static Linux binary ($ftype)"
+
+  verify-gst-linux-bin:
+    internal: true
+    requires:
+      vars: [BIN]
+    silent: true
+    cmds:
+      - |
+        bin="{{.BIN}}"
+        test -f "$bin" || { echo "Binary not found: $bin" >&2; exit 1; }
+        ftype=$(file -b "$bin")
+        echo "$ftype" | grep -q ELF || { echo "Not ELF: $ftype" >&2; exit 1; }
+        echo "$ftype" | grep -qi Mach-O && { echo "Mach-O binary — expected Linux gst build" >&2; exit 1; }
+        echo "OK: gst Linux binary ($ftype)"
+        echo "Note: loads libgstreamer/glib via dlopen at runtime — not for Docker/Alpine (use binary)"
+
+  _docker-build-linux:
+    internal: true
+    cmds:
+      - task: binary
+        vars:
+          GOOS: linux
+          GOARCH: '{{.DOCKER_ARCH}}'
+          GOARM: ''
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          SKIP_BEFORE: '{{.SKIP_BEFORE}}'
+      - task: verify-static-linux-bin
+        vars:
+          BIN: '{{.DIST_DIR}}/{{.PROJECT_NAME}}-linux-{{.DOCKER_ARCH}}'
+
+  _docker-image:
+    internal: true
+    silent: true
+    cmds:
+      - task: _docker-build-linux
+        vars:
+          DOCKER_ARCH: '{{.DOCKER_ARCH}}'
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          SKIP_BEFORE: '{{.SKIP_BEFORE}}'
+      - |
+        _platform_dir="{{.DOCKER_PLATFORM_DIR}}"
+        _platform="{{.DOCKER_PLATFORM}}"
+        _arch="{{.DOCKER_ARCH}}"
+        _ctx="{{.DOCKER_CONTEXT_DIR}}"
+        _src="{{.DIST_DIR}}/{{.PROJECT_NAME}}-linux-${_arch}"
+        echo "Building docker image {{.DOCKER_IMAGE_ID}}:{{.DOCKER_TAG}} for ${_platform}..."
+        case "$(basename "$_src")" in
+          *-gst-*) echo "Refusing gst binary for Docker: $_src" >&2; exit 1 ;;
+        esac
+        test -f "$_src" || { echo "Binary not found: $_src — build failed?" >&2; exit 1; }
+        rm -rf "$_ctx"
+        mkdir -p "${_ctx}/${_platform_dir}"
+        cp -f "$_src" "${_ctx}/${_platform_dir}/{{.PROJECT_NAME}}-linux-${_arch}"
+        cp -f docker-entrypoint.sh "${_ctx}/"
+        docker buildx build --load \
+          --platform "$_platform" \
+          -t "{{.DOCKER_IMAGE_ID}}:{{.DOCKER_TAG}}" \
+          --build-arg "TARGETPLATFORM=${_platform_dir}" \
+          --build-arg "TARGETARCH=${_arch}" \
+          -f Dockerfile "$_ctx"
+
+  # ── Build ───────────────────────────────────────────────────────────────────
+
+  binary:
+    desc: Build binary for host platform (override GOOS/GOARCH/GOARM)
+    label: 'binary ({{.TARGET_OS}}/{{.TARGET_ARCH}}{{.ARM_SUFFIX}})'
+    summary: |
+      Builds a single-target snapshot binary via GoReleaser (--id=binary).
+      Options: GOOS, GOARCH, GOARM, ENABLE_UPX=1, SKIP_UPX=1, SKIP_BEFORE=1,
+               USE_DOCKER_BUILDER=1, VERBOSE=1, GORELEASER_CONFIG=<file>
+    vars:
+      TARGET_OS: '{{.GOOS | default .HOST_GOOS}}'
+      TARGET_ARCH: '{{.GOARCH | default .HOST_GOARCH}}'
+      TARGET_ARM: '{{.GOARM | default .HOST_GOARM}}'
+      ARM_SUFFIX: '{{if eq .TARGET_ARCH "arm"}}{{.TARGET_ARM}}{{end}}'
+      BIN_PATH: '{{.DIST_DIR}}/{{.PROJECT_NAME}}-{{.TARGET_OS}}-{{.TARGET_ARCH}}{{.ARM_SUFFIX}}'
+      COMMON_FLAGS: '{{if eq .VERBOSE "1"}}--verbose --clean{{else}}--clean{{end}}'
+      BEFORE_FLAG: '{{if .SKIP_BEFORE}}--skip=before{{end}}'
+    cmds:
+      - task: prereqs
+        vars:
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          SKIP_BEFORE: '{{.SKIP_BEFORE}}'
+      - cmd: echo "Building binary  GOOS={{.TARGET_OS}}  GOARCH={{.TARGET_ARCH}}  GOARM={{.TARGET_ARM}}  GO_BINARY={{if eq .USE_DOCKER_BUILDER "1"}}go{{else}}{{.GO_BINARY}}{{end}}..."
+        silent: true
+      - task: goreleaser-exec
+        vars:
+          GOOS: '{{.TARGET_OS}}'
+          GOARCH: '{{.TARGET_ARCH}}'
+          GOARM: '{{.TARGET_ARM}}'
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          GR_CMD_ARGS: 'build --config {{.GORELEASER_CONFIG}} {{.COMMON_FLAGS}} --snapshot --single-target --skip=validate {{.BEFORE_FLAG}} --id=binary'
+      - task: verify-static-linux-bin
+        if: '[ "{{.TARGET_OS}}" = "linux" ]'
+        vars:
+          BIN: '{{.BIN_PATH}}'
+
+  binary-gst:
+    desc: Build GStreamer binary for host platform
+    label: 'binary-gst ({{.TARGET_OS}}/{{.TARGET_ARCH}}{{.ARM_SUFFIX}})'
+    aliases: [gst]
+    vars:
+      TARGET_OS: '{{.GOOS | default .HOST_GOOS}}'
+      TARGET_ARCH: '{{.GOARCH | default .HOST_GOARCH}}'
+      TARGET_ARM: '{{.GOARM | default .HOST_GOARM}}'
+      ARM_SUFFIX: '{{if eq .TARGET_ARCH "arm"}}{{.TARGET_ARM}}{{end}}'
+      BIN_PATH: '{{.DIST_DIR}}/{{.PROJECT_NAME}}-gst-{{.TARGET_OS}}-{{.TARGET_ARCH}}{{.ARM_SUFFIX}}'
+      COMMON_FLAGS: '{{if eq .VERBOSE "1"}}--verbose --clean{{else}}--clean{{end}}'
+      BEFORE_FLAG: '{{if .SKIP_BEFORE}}--skip=before{{end}}'
+    cmds:
+      - task: prereqs
+        vars:
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          SKIP_BEFORE: '{{.SKIP_BEFORE}}'
+      - cmd: echo "Building binary-gst  GOOS={{.TARGET_OS}}  GOARCH={{.TARGET_ARCH}}  GOARM={{.TARGET_ARM}}..."
+        silent: true
+      - task: goreleaser-exec
+        vars:
+          GOOS: '{{.TARGET_OS}}'
+          GOARCH: '{{.TARGET_ARCH}}'
+          GOARM: '{{.TARGET_ARM}}'
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          GR_CMD_ARGS: 'build --config {{.GORELEASER_CONFIG}} {{.COMMON_FLAGS}} --snapshot --single-target --skip=validate {{.BEFORE_FLAG}} --id=binary-gst'
+      - task: verify-gst-linux-bin
+        if: '[ "{{.TARGET_OS}}" = "linux" ]'
+        vars:
+          BIN: '{{.BIN_PATH}}'
+
+  android:
+    desc: Build Android binary (release config)
+    label: 'android ({{.TARGET_ARCH}})'
+    vars:
+      TARGET_ARCH: '{{.GOARCH | default .HOST_GOARCH}}'
+      TARGET_ARM: '{{.GOARM | default .HOST_GOARM}}'
+      COMMON_FLAGS: '{{if eq .VERBOSE "1"}}--verbose --clean{{else}}--clean{{end}}'
+      BEFORE_FLAG: '{{if .SKIP_BEFORE}}--skip=before{{end}}'
+    cmds:
+      - task: prereqs
+        vars:
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          SKIP_BEFORE: '{{.SKIP_BEFORE}}'
+      - task: guard-ndk
+      - cmd: echo "Building Android binary  GOARCH={{.TARGET_ARCH}}  GOARM={{.TARGET_ARM}}..."
+        silent: true
+      - task: goreleaser-exec
+        vars:
+          GOOS: android
+          GOARCH: '{{.TARGET_ARCH}}'
+          GOARM: '{{.TARGET_ARM}}'
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          GR_CMD_ARGS: 'build --config {{.GORELEASER_RELEASE_CONFIG}} {{.COMMON_FLAGS}} --snapshot --single-target --skip=validate {{.BEFORE_FLAG}} --id=android'
+
+  build:
+    desc: Build all binary platforms (local goreleaser config)
+    vars:
+      BEFORE_FLAG: '{{if .SKIP_BEFORE}}--skip=before{{end}}'
+    cmds:
+      - task: prereqs
+        vars:
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          SKIP_BEFORE: '{{.SKIP_BEFORE}}'
+      - cmd: echo "Building all binary platforms ({{.GORELEASER_CONFIG}})..."
+        silent: true
+      - task: goreleaser-exec
+        vars:
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          GR_CMD_ARGS: 'build --config {{.GORELEASER_CONFIG}} --snapshot --clean --skip=validate {{.BEFORE_FLAG}} --id=binary'
+
+  build-gst:
+    desc: Build all binary-gst platforms (local goreleaser config)
+    vars:
+      BEFORE_FLAG: '{{if .SKIP_BEFORE}}--skip=before{{end}}'
+    cmds:
+      - task: prereqs
+        vars:
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          SKIP_BEFORE: '{{.SKIP_BEFORE}}'
+      - cmd: echo "Building all binary-gst platforms ({{.GORELEASER_CONFIG}})..."
+        silent: true
+      - task: goreleaser-exec
+        vars:
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          GR_CMD_ARGS: 'build --config {{.GORELEASER_CONFIG}} --snapshot --clean --skip=validate {{.BEFORE_FLAG}} --id=binary-gst'
+
+  build-one:
+    desc: Build single platform (e.g. task build-one TARGET=linux_amd64)
+    silent: true
+    requires:
+      vars: [TARGET]
+    cmds:
+      - |
+        IFS=_ read -r t_os t_arch t_arm <<< "{{.TARGET}}"
+        task binary "GOOS=${t_os}" "GOARCH=${t_arch}" "GOARM=${t_arm:-}"
+
+  build-gst-one:
+    desc: Build single gst platform (e.g. task build-gst-one TARGET=linux_amd64)
+    silent: true
+    requires:
+      vars: [TARGET]
+    cmds:
+      - |
+        IFS=_ read -r t_os t_arch t_arm <<< "{{.TARGET}}"
+        task binary-gst "GOOS=${t_os}" "GOARCH=${t_arch}" "GOARM=${t_arm:-}"
+
+  # ── Release ─────────────────────────────────────────────────────────────────
+
+  dist:
+    desc: Local snapshot release (no publish)
+    vars:
+      COMMON_FLAGS: '{{if eq .VERBOSE "1"}}--verbose --clean{{else}}--clean{{end}}'
+      BEFORE_FLAG: '{{if .SKIP_BEFORE}}--skip=before{{end}}'
+      SKIP_FLAG: '{{if .SKIP}}--skip={{.SKIP}}{{end}}'
+    cmds:
+      - task: prereqs
+        vars:
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          SKIP_BEFORE: '{{.SKIP_BEFORE}}'
+      - cmd: echo "Local snapshot ({{.GORELEASER_CONFIG}})..."
+        silent: true
+      - task: goreleaser-exec
+        vars:
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          GR_CMD_ARGS: 'release --config {{.GORELEASER_CONFIG}} {{.COMMON_FLAGS}} {{.BEFORE_FLAG}} {{.SKIP_FLAG}} --snapshot --skip=publish'
+
+  dist-full:
+    desc: Full snapshot release (all platforms, no publish)
+    vars:
+      COMMON_FLAGS: '{{if eq .VERBOSE "1"}}--verbose --clean{{else}}--clean{{end}}'
+      BEFORE_FLAG: '{{if .SKIP_BEFORE}}--skip=before{{end}}'
+      SKIP_FLAG: '{{if .SKIP}}--skip={{.SKIP}}{{end}}'
+    cmds:
+      - task: release-prereqs
+        vars:
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          SKIP_BEFORE: '{{.SKIP_BEFORE}}'
+      - cmd: echo "Full snapshot ({{.GORELEASER_RELEASE_CONFIG}})..."
+        silent: true
+      - task: goreleaser-exec
+        vars:
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          DOCKER_MOUNT_SOCK: '1'
+          GR_CMD_ARGS: 'release --config {{.GORELEASER_RELEASE_CONFIG}} {{.COMMON_FLAGS}} {{.BEFORE_FLAG}} {{.SKIP_FLAG}} --snapshot --skip=publish'
+
+  release:
+    desc: Tagged release via goreleaser (publish)
+    summary: |
+      Runs a full GoReleaser release and publishes artifacts.
+      Prompts for confirmation unless --yes (-y) is passed.
+    prompt: This will run a full GoReleaser release and publish artifacts. Continue?
+    vars:
+      COMMON_FLAGS: '{{if eq .VERBOSE "1"}}--verbose --clean{{else}}--clean{{end}}'
+      BEFORE_FLAG: '{{if .SKIP_BEFORE}}--skip=before{{end}}'
+      SKIP_FLAG: '{{if .SKIP}}--skip={{.SKIP}}{{end}}'
+    cmds:
+      - task: release-prereqs
+        vars:
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          SKIP_BEFORE: '{{.SKIP_BEFORE}}'
+      - cmd: echo "Releasing..."
+        silent: true
+      - task: goreleaser-exec
+        vars:
+          ENABLE_UPX: '{{.ENABLE_UPX}}'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          DOCKER_MOUNT_SOCK: '1'
+          GR_CMD_ARGS: 'release --config {{.GORELEASER_RELEASE_CONFIG}} {{.COMMON_FLAGS}} {{.BEFORE_FLAG}} {{.SKIP_FLAG}}'
+
+  # ── Docker ──────────────────────────────────────────────────────────────────
+
+  setup-builder:
+    desc: Build torrserver.builder goreleaser Docker image
+    run: once
+    status:
+      - docker image inspect "{{.IMAGE_BUILDER}}" >/dev/null 2>&1
+    cmds:
+      - task: guard-docker-amd64
+      - docker build --platform=linux/amd64 -t "{{.IMAGE_BUILDER}}" -f Dockerfile.builder .
+
+  docker:
+    desc: Build local Docker image (UPX enabled by default; SKIP_UPX=1 to disable)
+    summary: |
+      Builds a static Linux binary, verifies ELF has no DT_NEEDED, and builds the local Docker image.
+      Options: SKIP_UPX=1, USE_DOCKER_BUILDER=1, SKIP_BEFORE=1, DOCKER_TAG=<tag>
+    aliases: [docker-image]
+    cmds:
+      - task: _docker-image
+        vars:
+          DOCKER_ARCH: '{{.DOCKER_ARCH}}'
+          DOCKER_PLATFORM: '{{.DOCKER_PLATFORM}}'
+          DOCKER_PLATFORM_DIR: '{{.DOCKER_PLATFORM_DIR}}'
+          ENABLE_UPX: '1'
+          SKIP_UPX: '{{.SKIP_UPX}}'
+          USE_DOCKER_BUILDER: '{{.USE_DOCKER_BUILDER}}'
+          SKIP_BEFORE: '{{.SKIP_BEFORE}}'
+
+  docker-image-amd64:
+    desc: Build local Docker image for linux/amd64
+    cmds:
+      - task: docker
+        vars:
+          DOCKER_ARCH: amd64
+          DOCKER_PLATFORM: linux/amd64
+          DOCKER_PLATFORM_DIR: linux_amd64
+
+  docker-image-arm64:
+    desc: Build local Docker image for linux/arm64
+    cmds:
+      - task: docker
+        vars:
+          DOCKER_ARCH: arm64
+          DOCKER_PLATFORM: linux/arm64
+          DOCKER_PLATFORM_DIR: linux_arm64
+
+  docker-start:
+    desc: Run local Docker image with data/ mounted
+    interactive: true
+    silent: true
+    cmds:
+      - mkdir -p "{{.DATA_DIR}}/torrents"
+      - |
+        docker run --rm -it --name "{{.RUNTIME_NAME}}" \
+          -e TS_CONF_PATH=/opt/ts \
+          -e TS_LOG_PATH=/opt/ts/torrserver.log \
+          -e TS_TORR_DIR=/opt/ts/torrents \
+          -v "{{.DATA_ABS}}:/opt/ts" \
+          -p 8090:8090 \
+          "{{.DOCKER_IMAGE_ID}}:{{.DOCKER_TAG}}" {{.CLI_ARGS}}
+
+  docker-start-release:
+    desc: Run GHCR release image with data/ mounted
+    interactive: true
+    silent: true
+    cmds:
+      - mkdir -p "{{.DATA_DIR}}/torrents"
+      - |
+        docker run --rm -it --name "{{.RUNTIME_NAME}}" \
+          -e TS_CONF_PATH=/opt/ts \
+          -e TS_LOG_PATH=/opt/ts/torrserver.log \
+          -e TS_TORR_DIR=/opt/ts/torrents \
+          -v "{{.DATA_ABS}}:/opt/ts" \
+          -p 8090:8090 \
+          "{{.IMAGE_RELEASE}}:{{.DOCKER_TAG_RELEASE}}" {{.CLI_ARGS}}
+
+  docker-push:
+    desc: Push release image tag
+    cmds:
+      - docker push "{{.IMAGE_RELEASE}}:{{.DOCKER_TAG_RELEASE}}"
+
+  docker-clean:
+    desc: Remove Docker build staging dir
+    cmds:
+      - rm -rf "{{.DOCKER_CONTEXT_DIR}}"
+
+  # ── Verify & Config ─────────────────────────────────────────────────────────
+
+  verify-linux-static:
+    desc: Verify static Linux ELF (BIN=, GOOS=linux, GOARCH=)
+    vars:
+      TARGET_ARCH: '{{.GOARCH | default .HOST_GOARCH}}'
+      TARGET_ARM: '{{.GOARM | default .HOST_GOARM}}'
+      ARM_SUFFIX: '{{if eq .TARGET_ARCH "arm"}}{{.TARGET_ARM}}{{end}}'
+      BIN_PATH: '{{.BIN | default (printf "%s/%s-linux-%s%s" .DIST_DIR .PROJECT_NAME .TARGET_ARCH .ARM_SUFFIX)}}'
+    cmds:
+      - task: verify-static-linux-bin
+        vars:
+          BIN: '{{.BIN_PATH}}'
+
+  verify-linux-gst:
+    desc: Verify gst Linux binary; warns about runtime .so deps (BIN=, GOARCH=)
+    vars:
+      TARGET_ARCH: '{{.GOARCH | default .HOST_GOARCH}}'
+      TARGET_ARM: '{{.GOARM | default .HOST_GOARM}}'
+      ARM_SUFFIX: '{{if eq .TARGET_ARCH "arm"}}{{.TARGET_ARM}}{{end}}'
+      BIN_PATH: '{{.BIN | default (printf "%s/%s-gst-linux-%s%s" .DIST_DIR .PROJECT_NAME .TARGET_ARCH .ARM_SUFFIX)}}'
+    cmds:
+      - task: verify-gst-linux-bin
+        vars:
+          BIN: '{{.BIN_PATH}}'
+
+  check:
+    desc: Validate local goreleaser config
+    cmds:
+      - goreleaser check --config "{{.GORELEASER_CONFIG}}"
+
+  check-release:
+    desc: Validate release goreleaser config
+    cmds:
+      - goreleaser check --config "{{.GORELEASER_RELEASE_CONFIG}}"
+
+  healthcheck:
+    desc: GoReleaser dependency check
+    cmds:
+      - goreleaser healthcheck --config "{{.GORELEASER_CONFIG}}"
+
+  show-config:
+    desc: Print local goreleaser config
+    silent: true
+    cmds:
+      - cat "{{.GORELEASER_CONFIG}}"
+
+  show-config-release:
+    desc: Print release goreleaser config
+    silent: true
+    cmds:
+      - cat "{{.GORELEASER_RELEASE_CONFIG}}"
+
+  # ── Run & Install ───────────────────────────────────────────────────────────
+
+  install:
+    desc: Copy built binary to data/torrserver
+    vars:
+      TARGET_OS: '{{.GOOS | default .HOST_GOOS}}'
+      TARGET_ARCH: '{{.GOARCH | default .HOST_GOARCH}}'
+      TARGET_ARM: '{{.GOARM | default .HOST_GOARM}}'
+      ARM_SUFFIX: '{{if eq .TARGET_ARCH "arm"}}{{.TARGET_ARM}}{{end}}'
+      DIST_BIN: '{{.DIST_DIR}}/{{.PROJECT_NAME}}-{{.TARGET_OS}}-{{.TARGET_ARCH}}{{.ARM_SUFFIX}}'
+    silent: true
+    cmds:
+      - |
+        mkdir -p "{{.DATA_DIR}}/torrents"
+        if [ -f "{{.DIST_BIN}}" ]; then
+          _src="{{.DIST_BIN}}"
+        else
+          _src=$(find "{{.DIST_DIR}}" -maxdepth 1 -name "{{.PROJECT_NAME}}-{{.TARGET_OS}}-*" -type f 2>/dev/null | head -1 || true)
+        fi
+        test -n "${_src:-}" && [ -f "$_src" ] || {
+          echo "Error: binary not found for {{.TARGET_OS}}/{{.TARGET_ARCH}}" >&2
+          echo "Run 'task binary' first." >&2
+          exit 1
+        }
+        echo "Installing $_src -> {{.DATA_DIR}}/{{.RUNTIME_NAME}}..."
+        cp "$_src" "{{.DATA_DIR}}/{{.RUNTIME_NAME}}"
+        chmod +x "{{.DATA_DIR}}/{{.RUNTIME_NAME}}"
+        echo "Done. Data directory: {{.DATA_DIR}}"
+
+  start:
+    desc: Run installed binary from data/ (forward args after --)
+    interactive: true
+    silent: true
+    cmds:
+      - |
+        bin="{{.DATA_DIR}}/{{.RUNTIME_NAME}}"
+        test -x "$bin" || { echo "Missing $bin — run: task install or task start-build" >&2; exit 1; }
+        cd "{{.DATA_DIR}}" && exec "./{{.RUNTIME_NAME}}" {{.CLI_ARGS}}
+
+  start-build:
+    desc: Build binary, install to data/, and start
+    cmds:
+      - task: binary
+      - task: install
+      - task: start
+
+  run:
+    desc: Run from Go source (nosqlite; forward args after --)
+    summary: |
+      Runs TorrServer directly from server/ with CGO_ENABLED=0 and -tags nosqlite.
+      Example: task run -- -p 8090 --loglevel debug
+    dir: server
+    interactive: true
+    env:
+      CGO_ENABLED: '0'
+    cmds:
+      - go run -tags nosqlite ./cmd {{.CLI_ARGS}}
+
+  # ── Web & API ───────────────────────────────────────────────────────────────
+
+  webgen:
+    desc: Build web assets and embed into server/
+    cmds:
+      - task: guard-yarn
+      - go run gen_web.go
+
+  webgen-clean:
+    desc: Clean web/build, rebuild assets, and embed
+    cmds:
+      - task: guard-yarn
+      - go run gen_web.go --clean
+
+  swag:
+    desc: Regenerate Swagger docs
+    dir: server
+    cmds:
+      - task: guard-swag
+      - swag init -g web/server.go
+
+  update:
+    desc: Rebuild web embed and Swagger docs in parallel
+    deps: [webgen, swag]
+
+  update-clean:
+    desc: Clean webgen and regenerate Swagger docs in parallel
+    deps: [webgen-clean, swag]
+
+  web-deps:
+    desc: Install web dependencies via yarn
+    dir: web
+    cmds:
+      - yarn
+
+  web-build:
+    desc: Build web bundle via yarn
+    dir: web
+    cmds:
+      - yarn run build
+
+  web-embed:
+    desc: Embed built web assets
+    cmds:
+      - task: webgen
+
+  web-check:
+    desc: Run web gates (typecheck, lint, vitest, i18n, mocked e2e)
+    dir: web
+    cmds:
+      - task: guard-yarn
+      - yarn typecheck
+      - yarn lint
+      - yarn test
+      - yarn i18n:check
+      - yarn test:e2e
+
+  # ── Lint, Test, Bench & E2E ─────────────────────────────────────────────────
+
+  fmt:
+    desc: Format Go code (gofmt + golangci-lint fmt)
+    dir: server
+    cmds:
+      - gofmt -w .
+      - golangci-lint fmt ./...
+
+  fmt-check:
+    desc: Check Go formatting (gofmt + golangci-lint fmt)
+    dir: server
+    silent: true
+    cmds:
+      - |
+        unformatted=$(gofmt -l .)
+        if [ -n "$unformatted" ]; then
+          echo "Files need gofmt:" >&2
+          echo "$unformatted" >&2
+          exit 1
+        fi
+        diff=$(golangci-lint fmt -d ./...)
+        if [ -n "$diff" ]; then
+          echo "Files need golangci-lint fmt:" >&2
+          echo "$diff" >&2
+          exit 1
+        fi
+        echo "OK: formatting clean"
+
+  lint:
+    desc: Run golangci-lint on server/ (forward args after --)
+    summary: |
+      Example: task lint -- --fix
+    dir: server
+    cmds:
+      - golangci-lint run ./... {{.CLI_ARGS}}
+
+  lint-all:
+    desc: Run fmt-check and lint in parallel
+    deps: [fmt-check, lint]
+
+  test:
+    desc: Run race tests; write coverage to server/coverage.out (forward args after --)
+    summary: |
+      Runs the CI race test gate across all packages except /docs.
+      Example: task test -- -v -run TestStream
+    dir: server
+    cmds:
+      - |
+        pkgs=$({{.GO_BINARY}} list ./... | grep -v '/docs$')
+        {{.GO_BINARY}} test -race -count=1 -timeout=10m -coverprofile=coverage.out -covermode=atomic {{.CLI_ARGS}} $pkgs
+
+  bench:
+    desc: Run in-process benchmarks; write results to server/bench.txt (forward args after --)
+    summary: |
+      Example: task bench -- -benchtime=1s
+    dir: server
+    cmds:
+      - '{{.GO_BINARY}} test -run="^$" -bench=. -benchmem -benchtime=200ms -count=1 {{.CLI_ARGS}} ./subs ./torr/storage/torrstor ./torrshash ./torrfs ./web/api | tee bench.txt'
+
+  check-all:
+    desc: Run every required gate (lint-all, test, web-check)
+    cmds:
+      - task: lint-all
+      - task: test
+      - task: web-check
+
+  e2e-real-go:
+    desc: Build Go binaries for real-server Playwright E2E (tmp/e2e)
+    dir: server
+    env:
+      CGO_ENABLED: '0'
+    cmds:
+      - mkdir -p "{{.E2E_DIR}}"
+      - '{{.GO_BINARY}} build -tags nosqlite -trimpath -ldflags "-s -w -checklinkname=0" -o "{{.E2E_DIR}}/torrserver" ./cmd'
+      - '{{.GO_BINARY}} build -tags "e2eseed nosqlite" -o "{{.E2E_DIR}}/e2e-seed" ./torr/offlinetest/e2e-seed'
+
+  e2e-real-build:
+    desc: Build web + Go binaries for real-server E2E
+    cmds:
+      - task: webgen-clean
+      - task: e2e-real-go
+
+  e2e-real:
+    desc: Run Playwright against real binary and loopback seeder (forward args after --)
+    summary: |
+      Example: task e2e-real -- --grep "stream"
+    cmds:
+      - task: e2e-real-build
+      - cmd: yarn test:e2e:real {{.CLI_ARGS}}
+        dir: web
+
+  # ── Utilities & Tools ───────────────────────────────────────────────────────
+
+  ls-dist:
+    desc: List dist/ contents
+    silent: true
+    cmds:
+      - ls -la "{{.DIST_DIR}}/" 2>/dev/null || echo "{{.DIST_DIR}}/ empty"
+
+  checksums:
+    desc: Show dist/checksums.txt
+    silent: true
+    cmds:
+      - |
+        test -f "{{.DIST_DIR}}/checksums.txt" && cat "{{.DIST_DIR}}/checksums.txt" \
+          || echo "No checksums — run task dist"
+
+  version:
+    desc: Print toolchain and platform info
+    vars:
+      TARGET_OS: '{{.GOOS | default .HOST_GOOS}}'
+      TARGET_ARCH: '{{.GOARCH | default .HOST_GOARCH}}'
+      TARGET_ARM: '{{.GOARM | default .HOST_GOARM}}'
+      ARM_SUFFIX: '{{if eq .TARGET_ARCH "arm"}}{{.TARGET_ARM}}{{end}}'
+      DIST_BIN: '{{.DIST_DIR}}/{{.PROJECT_NAME}}-{{.TARGET_OS}}-{{.TARGET_ARCH}}{{.ARM_SUFFIX}}'
+    silent: true
+    cmds:
+      - |
+        echo "host:       {{.TARGET_OS}}_{{.TARGET_ARCH}}{{.ARM_SUFFIX}} -> {{.DIST_BIN}}"
+        echo "data:       {{.DATA_DIR}}/{{.RUNTIME_NAME}}"
+        echo "registry:   {{.REGISTRY_IMAGE}} -> {{.IMAGE_RELEASE}}:{{.DOCKER_TAG_RELEASE}}"
+        echo "docker:     {{.DOCKER_PLATFORM}} (local tag {{.DOCKER_IMAGE_ID}}:{{.DOCKER_TAG}})"
+        echo "go:         $({{.GO_BINARY}} version 2>/dev/null || go version)"
+        echo "go-env:     GO_VERSION=${GO_VERSION:-unset}  GO_ANDROID_VERSION=${GO_ANDROID_VERSION:-unset}"
+        echo "goreleaser: $(goreleaser --version 2>/dev/null | head -1 || echo 'not installed')"
+        echo "config:     local={{.GORELEASER_CONFIG}}  release={{.GORELEASER_RELEASE_CONFIG}}"
+
+  deps:
+    desc: Download Go module dependencies
+    dir: server
+    cmds:
+      - go mod download
+
+  install-goreleaser:
+    desc: Install goreleaser v2
+    cmds:
+      - go install github.com/goreleaser/goreleaser/v2@latest
+
+  install-swag:
+    desc: Install swag CLI
+    cmds:
+      - go install github.com/swaggo/swag/cmd/swag@latest
+
+  install-golangci-lint:
+    desc: Install golangci-lint
+    cmds:
+      - curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b "$(go env GOPATH)/bin" latest
+
+  install-tools:
+    desc: Install goreleaser, swag, and golangci-lint
+    deps: [install-goreleaser, install-swag, install-golangci-lint]
+
+  # ── Cleanup ─────────────────────────────────────────────────────────────────
+
+  clean:
+    desc: Remove dist/, web/build, and Docker staging dir
+    cmds:
+      - rm -rf "{{.DIST_DIR}}" web/build "{{.DOCKER_CONTEXT_DIR}}"
+
+  clean-web:
+    desc: Remove web/build
+    cmds:
+      - rm -rf web/build
+
+  clean-cache:
+    desc: Remove .cache/
+    cmds:
+      - rm -rf "{{.CACHE_DIR}}"
+
+  clean-all:
+    desc: Clean artifacts, caches, and Go build/test cache
+    cmds:
+      - task: clean
+      - task: clean-web
+      - task: clean-cache
+      - cmd: go clean -cache -testcache
+        dir: server
