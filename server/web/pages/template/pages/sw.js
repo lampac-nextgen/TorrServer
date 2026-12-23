@@ -84,7 +84,7 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "revision": "309432780e6787fb85db09f65df99d3a"
   }, {
     "url": "index.html",
-    "revision": "2df1753da4425c7e836f794c9903265a"
+    "revision": "e01b2fde1b02766e0abfc04ed7ce7d67"
   }, {
     "url": "icon.png",
     "revision": "4a7a2fa5a2a3c9bbfde8e92aaeab2cf4"
@@ -119,46 +119,46 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "static/workbox-window.prod.es5-Bd17z0YL.js",
     "revision": null
   }, {
-    "url": "static/vendor-CNjfRVG2.js",
+    "url": "static/vendor-C8ckp8RF.js",
     "revision": null
   }, {
-    "url": "static/useTranslation-C1cd4cvw.js",
+    "url": "static/useTranslation-DAPat1br.js",
     "revision": null
   }, {
-    "url": "static/useTorrentDetail-HVZYosYU.js",
+    "url": "static/useTorrentDetail-YWXp0-wL.js",
     "revision": null
   }, {
-    "url": "static/useThemePreference-tSc6sMnt.js",
+    "url": "static/useThemePreference-B-er4jtq.js",
     "revision": null
   }, {
-    "url": "static/useLocalPref-Csh-QMeO.js",
+    "url": "static/useLocalPref-l0a6xb-o.js",
     "revision": null
   }, {
-    "url": "static/useDialogFullScreen-Cem788Pq.js",
+    "url": "static/useDialogFullScreen-LVZ4CPVt.js",
     "revision": null
   }, {
     "url": "static/torrsLink-CrcAIGZk.js",
     "revision": null
   }, {
-    "url": "static/torrents-BjWuonpe.js",
+    "url": "static/torrents-BJ4dhhNt.js",
     "revision": null
   }, {
-    "url": "static/torrentHelpers-DD2dG9y_.js",
+    "url": "static/torrentHelpers-C3WOxCAE.js",
     "revision": null
   }, {
     "url": "static/states-C1wEik_A.js",
     "revision": null
   }, {
-    "url": "static/settings-DfAssbXf.js",
+    "url": "static/settings-DAklAwrj.js",
     "revision": null
   }, {
-    "url": "static/runtime-B6hM2lKZ.js",
+    "url": "static/runtime-FFA640C8.js",
     "revision": null
   }, {
     "url": "static/rolldown-runtime-CGguqr29.js",
     "revision": null
   }, {
-    "url": "static/refresh-cw-J9h5cRMD.js",
+    "url": "static/refresh-cw-DpYaMU70.js",
     "revision": null
   }, {
     "url": "static/publicUrl-C53js1nF.js",
@@ -170,16 +170,16 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "static/parse-torrent-title-CldhQnwg.js",
     "revision": null
   }, {
-    "url": "static/maximize-2-qrRG25jO.js",
+    "url": "static/maximize-2-_8ctP5Wa.js",
     "revision": null
   }, {
     "url": "static/localPrefs-C6BvauQz.js",
     "revision": null
   }, {
-    "url": "static/index-CmOLzlPD.js",
+    "url": "static/index-CagTLFQs.css",
     "revision": null
   }, {
-    "url": "static/index-CagTLFQs.css",
+    "url": "static/index-CZMI5W9e.js",
     "revision": null
   }, {
     "url": "static/hosts-DAwG383U.js",
@@ -188,103 +188,103 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "static/hls-3iQDLIyC.js",
     "revision": null
   }, {
-    "url": "static/heroui-DyIFpv7F.js",
+    "url": "static/heroui-ZTb0E_l7.js",
     "revision": null
   }, {
-    "url": "static/heart-C1PJcaLt.js",
+    "url": "static/heart-DZ-a2oQU.js",
     "revision": null
   }, {
-    "url": "static/gauge-DI6XXOKl.js",
+    "url": "static/gauge-BeTpdtA4.js",
     "revision": null
   }, {
-    "url": "static/film-DYVhjfDA.js",
+    "url": "static/film-WCoFflZR.js",
     "revision": null
   }, {
-    "url": "static/download-BKgQ_-jh.js",
+    "url": "static/download-Bg3q0OAv.js",
     "revision": null
   }, {
-    "url": "static/createLucideIcon-BryXy6Rx.js",
+    "url": "static/createLucideIcon-BfDhVjsc.js",
     "revision": null
   }, {
-    "url": "static/clapperboard-Dxkx3Z-G.js",
+    "url": "static/clapperboard-DCZanmQl.js",
     "revision": null
   }, {
-    "url": "static/circle-exclamation-point-Djms9jB1.js",
+    "url": "static/circle-exclamation-point-CmIOHMwf.js",
     "revision": null
   }, {
-    "url": "static/authCredentials-CwzgbLMT.js",
+    "url": "static/authCredentials-Cw5957tW.js",
     "revision": null
   }, {
-    "url": "static/VideoPlayer-BNO67MC_.js",
+    "url": "static/VideoPlayer-DFTwyyMY.js",
     "revision": null
   }, {
-    "url": "static/UnsafeButton-CweZH9P8.js",
+    "url": "static/UnsafeButton-CznwNFNs.js",
     "revision": null
   }, {
-    "url": "static/SettingsDialog-BLmWma00.js",
+    "url": "static/SettingsDialog-D6dvEgAN.js",
     "revision": null
   }, {
-    "url": "static/ServerStatusDialog-CFmhLF26.js",
+    "url": "static/ServerStatusDialog-ckststBQ.js",
     "revision": null
   }, {
-    "url": "static/SearchDialog-CwNVl47_.js",
+    "url": "static/SearchDialog-DiPSOD1J.js",
     "revision": null
   }, {
-    "url": "static/RemoveAllDialog-BZ1mVq04.js",
+    "url": "static/RemoveAllDialog-BnrhxrI2.js",
     "revision": null
   }, {
-    "url": "static/PosterPicker-BFly95rz.js",
+    "url": "static/PosterPicker-MjKUUWWv.js",
     "revision": null
   }, {
-    "url": "static/PWAInstallationGuide-CF6E6oM0.js",
+    "url": "static/PWAInstallationGuide-o1rO_yo2.js",
     "revision": null
   }, {
-    "url": "static/MultiAddDialog-DuwnkmXM.js",
+    "url": "static/MultiAddDialog-CMAwmXxE.js",
     "revision": null
   }, {
-    "url": "static/ModalOpenContext-DrgwwJuQ.js",
+    "url": "static/ModalOpenContext-DIVf5lJs.js",
     "revision": null
   }, {
-    "url": "static/LogsDialog-CEw_5msn.js",
+    "url": "static/LogsDialog-DyeEvIQZ.js",
     "revision": null
   }, {
-    "url": "static/ImportLibraryDialog-DX_r_Bl1.js",
+    "url": "static/ImportLibraryDialog-lhbum1ro.js",
     "revision": null
   }, {
-    "url": "static/ExportLibraryDialog-CCMEdDzU.js",
+    "url": "static/ExportLibraryDialog-DILGeRmR.js",
     "revision": null
   }, {
-    "url": "static/EditTorrentDialog-CC7GuDvN.js",
+    "url": "static/EditTorrentDialog-B8haQZWJ.js",
     "revision": null
   }, {
-    "url": "static/DonateSnackbar-_SN6XfFh.js",
+    "url": "static/DonateSnackbar-BsJSeg7e.js",
     "revision": null
   }, {
-    "url": "static/DonateDialog-D7vdREQ9.js",
+    "url": "static/DonateDialog-CZGGyzQx.js",
     "revision": null
   }, {
-    "url": "static/DetailsDialog-CuAwXVmz.js",
+    "url": "static/DetailsDialog-Di-cuO1y.js",
     "revision": null
   }, {
-    "url": "static/CommandPalette-DVxBkGTK.js",
+    "url": "static/CommandPalette-B1zsSXJi.js",
     "revision": null
   }, {
-    "url": "static/CloseServerDialog-C0FoPhxG.js",
+    "url": "static/CloseServerDialog-CGRaJCzj.js",
     "revision": null
   }, {
-    "url": "static/CategoriesDrawer-DOYVZaHE.js",
+    "url": "static/CategoriesDrawer-DcMk9zEA.js",
     "revision": null
   }, {
-    "url": "static/AppDialog-BsGzl7GJ.js",
+    "url": "static/AppDialog-D3z0Z1Me.js",
     "revision": null
   }, {
-    "url": "static/AndroidInstallBanner-Dvyt8MLk.js",
+    "url": "static/AndroidInstallBanner-B3P72YE1.js",
     "revision": null
   }, {
-    "url": "static/AddDialog-DhXJiem8.js",
+    "url": "static/AddDialog-BGL_ucIC.js",
     "revision": null
   }, {
-    "url": "static/AboutDialog-D6R6e3Xd.js",
+    "url": "static/AboutDialog-DpjkLIhT.js",
     "revision": null
   }, {
     "url": "brand/logo-light.svg",
